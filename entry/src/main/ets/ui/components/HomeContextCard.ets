@@ -5,7 +5,6 @@ import { HomeContextRepository } from '../../data/home/HomeContextRepository';
 import { HomeDigest } from '../../features/home/HomeDigest';
 import { HOME_DEFAULT_REGION, HomeAppearance, HomeAtmosphere, HomeCardChannel, HomeContextRules, HomeCourseContext, HomePhrase,
   HomePhraseRefresh, HomePhraseContext, HomeReading, HomeRegion, HomeWeather } from '../../features/home/HomeContext';
-import { HOME_LOCAL_PHRASES } from '../../features/home/HomePhrases';
 import { HomeAtmosphereIcon, homeAtmosphereFeedback } from './HomeAtmosphereIcon';
 import { Tokens } from '../theme/Tokens';
 
@@ -87,7 +86,9 @@ export struct HomeContextCard {
   }
 
   private visiblePhrase(): HomePhrase | undefined {
-    return this.appearance.funContent && this.channel()?.show.phrase !== false ? this.reading?.phrase : undefined;
+    const reading = this.reading;
+    return this.appearance.funContent && this.appearance.onlineContent && reading && reading.expiresAt > this.now
+      ? reading.phrase : undefined;
   }
 
   private update(): void {
@@ -97,21 +98,15 @@ export struct HomeContextCard {
     this.selectedRefresh = snapshot.sequence;
     const context = this.context();
     const batch = snapshot.batch;
-    const card = this.channel();
     const previous = this.lastPicked || this.lastSeen();
     let phrase: HomePhrase | undefined;
-    if (this.appearance.funContent) {
-      if (card) {
-        const next = HomeContextRules.pickCard(card, HomeContextRules.cardFacts(context, this.appearance),
-          this.history, this.now, previous, this.seed(context));
-        if (next) phrase = HomeContextRules.cardPhrase(next);
-      } else {
-        const available = batch?.rotation?.entries ?? HOME_LOCAL_PHRASES.concat(batch?.entries ?? []);
-        phrase = HomeContextRules.pick(available, context, this.appearance, this.history, this.now,
-          this.seed(context), previous);
-      }
+    const expiresAt = Date.parse(batch?.expiresAt ?? '');
+    if (this.appearance.funContent && this.appearance.onlineContent && batch && this.now < expiresAt) {
+      const next = HomeContextRules.pickCard(batch.card, this.appearance.english,
+        this.history, this.now, previous, this.seed(context));
+      if (next) phrase = HomeContextRules.cardPhrase(next);
     }
-    this.reading = phrase ? new HomeReading(phrase, context, 0, 0, snapshot.sequence) : undefined;
+    this.reading = phrase ? new HomeReading(phrase, expiresAt, snapshot.sequence) : undefined;
     if (phrase) this.lastPicked = phrase.id;
     this.recordSoon();
   }
@@ -217,7 +212,7 @@ export struct HomeContextCard {
   private phraseSize(): number {
     const phrase = this.visiblePhrase();
     if (this.channel()) return phrase?.cardSize === 'extraLarge' ? Tokens.F_TITLE : Tokens.F_HEADING;
-    return phrase?.translation && this.snapshot?.batch?.englishTypography === 'extraLarge' ? Tokens.F_TITLE : Tokens.F_HEADING;
+    return phrase?.translation && this.visiblePhrase()?.cardSize === 'extraLarge' ? Tokens.F_TITLE : Tokens.F_HEADING;
   }
 
   private hasText(): boolean {

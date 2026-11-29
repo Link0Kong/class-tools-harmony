@@ -249,7 +249,13 @@ export struct HomeScreen {
     const names: string[] = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
     this.clockWeek = names[now.getDay()];
     this.homeNow = now.getTime();
-    this.refreshHomeContext();
+    const batch = this.homePhraseSnapshot?.batch;
+    if (this.homeWasVisible && this.homeAppearance.funContent && this.homeAppearance.onlineContent &&
+      (!batch || !batch.card.items.length || this.homeNow >= Date.parse(batch.expiresAt))) {
+      this.refreshHomePhrase();
+    } else {
+      this.refreshHomeContext();
+    }
   }
 
   private contextVisible(): boolean {
@@ -320,7 +326,8 @@ export struct HomeScreen {
     if (!sid.length) return;
     await this.refreshHomeContext();
     if (request !== this.homePhraseRequest || sid !== this.homeSid || !this.contextVisible()) return;
-    const batch = this.homeAppearance.onlineContent ? await HomeContextRepository.content(Date.now()) : undefined;
+    const batch = this.homeAppearance.funContent && this.homeAppearance.onlineContent
+      ? await HomeContextRepository.content(Date.now()) : undefined;
     if (request !== this.homePhraseRequest || sid !== this.homeSid || !this.contextVisible()) return;
     this.homePhraseSnapshot = { sequence: request, batch: batch };
   }

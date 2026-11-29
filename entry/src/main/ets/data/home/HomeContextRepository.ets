@@ -8,7 +8,7 @@ import { HOME_DEFAULT_REGION, HOME_WEATHER_INTERVAL, HomeAppearance, HomeContext
 const ENDPOINT: string = 'https://tool.furina.fun/home-context';
 const PREF_NAME: string = 'ct_home_context_v1';
 const MAX_BODY: number = 64 * 1024;
-const CONTENT_RETRY: number = 2 * 60 * 1000;
+const CONTENT_RETRY: number = 60000;
 const HISTORY_LIMIT: number = 160;
 const HISTORY_AGE: number = 7 * 24 * 60 * 60 * 1000;
 
@@ -244,8 +244,7 @@ export class HomeContextRepository {
     const incoming = HomeContextRules.batch(raw, Date.now());
     if (incoming && (!current || incoming.card?.policyRevision !== current.card?.policyRevision ||
       Date.parse(incoming.generatedAt) > Date.parse(current.generatedAt) ||
-      (incoming.generatedAt === current.generatedAt && (incoming.englishTypography !== current.englishTypography ||
-        incoming.rotation?.revision !== current.rotation?.revision || incoming.card?.revision !== current.card?.revision)))) {
+      (incoming.generatedAt === current.generatedAt && incoming.card.revision !== current.card.revision))) {
       HomeContextRepository.batch = incoming;
       HomeContextRepository.contentExpiresAt = Date.parse(incoming.expiresAt);
       await HomeContextRepository.put('public_batch', raw);

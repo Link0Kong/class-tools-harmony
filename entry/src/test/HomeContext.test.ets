@@ -2,15 +2,11 @@ import { describe, it, expect } from '@ohos/hypium';
 import { Course, TtPlan, TtSnapshot } from '../main/ets/data/timetable/TimetableModels';
 import { TtCalendar } from '../main/ets/data/timetable/TtCalendar';
 import { HOME_DEFAULT_REGION, HomeAppearance, HomeAtmosphere, HomeContextRules, HomeCourseContext, HomePhraseBatch, HomePhraseContext,
-  HomeReading, HomeTimetableState, HomeWeather } from '../main/ets/features/home/HomeContext';
-import { HOME_LOCAL_PHRASES } from '../main/ets/features/home/HomePhrases';
+  HomeTimetableState, HomeWeather } from '../main/ets/features/home/HomeContext';
 
 export default function homeContextTest(): void {
   describe('HomeContext', () => {
-    it('keeps the Android catalogue and the Minhou default', 0, () => {
-      expect(HOME_LOCAL_PHRASES.length).assertEqual(57);
-      expect(HOME_LOCAL_PHRASES.filter((line) => line.topic === 'ENGLISH' && !!line.translation).length).assertEqual(9);
-      expect(new Set<string>(HOME_LOCAL_PHRASES.map((line) => line.id)).size).assertEqual(57);
+    it('uses Minhou as the default weather region', 0, () => {
       expect(new HomeAppearance().regionId).assertEqual('minhou');
       expect(HOME_DEFAULT_REGION.label).assertEqual('福州市闽侯县');
     });
@@ -27,7 +23,7 @@ export default function homeContextTest(): void {
       expect(HomeContextRules.weatherTopic(weather, stamp)).assertEqual('CLEAR_NIGHT');
     });
 
-    it('mixes eligible phrases and keeps a same-context reading', 0, () => {
+    it('uses the actual next course for the course display', 0, () => {
       const now = new Date(2026, 10, 23, 8, 4).getTime();
       const snapshot = new TtSnapshot();
       snapshot.t = '2026-11-23';
@@ -39,25 +35,6 @@ export default function homeContextTest(): void {
       const info = HomeContextRules.course(plan, HomeTimetableState.Ready, now);
       expect(info.topic).assertEqual('UPCOMING');
       expect(info.focus?.name ?? '').assertEqual('数据课');
-      const weather: HomeWeather = { regionId: 'minhou', validTime: new Date(now).toISOString(),
-        conditionCode: 305, conditionText: '小雨' };
-      const context = new HomePhraseContext(now, 'minhou', weather, info);
-      const prefs = new HomeAppearance();
-      const history = new Map<string, number>();
-      const phrase = HomeContextRules.pick(HOME_LOCAL_PHRASES.filter((line) => line.topic === 'UPCOMING'),
-        context, prefs, history, now, 1);
-      const topics = new Set<string>();
-      for (let seed = 0; seed < 24; seed++) {
-        topics.add(HomeContextRules.pick(HOME_LOCAL_PHRASES, context, prefs, history, now, seed)?.topic ?? '');
-      }
-      expect(topics.has('UPCOMING') && topics.has('RAIN') && topics.has('GENERAL')).assertTrue();
-      expect(topics.has('ENDED') || topics.has('ENGLISH')).assertFalse();
-      if (phrase) {
-        const saved = new HomeReading(phrase, context, 0);
-        expect(HomeContextRules.keep(saved, context, prefs, now)).assertTrue();
-        prefs.funContent = false;
-        expect(HomeContextRules.keep(saved, context, prefs, now)).assertFalse();
-      }
     });
 
     it('uses observed rain and sun and falls back to time at night', 0, () => {
@@ -125,27 +102,33 @@ export default function homeContextTest(): void {
       expect(info.focus?.name ?? '').assertEqual('');
     });
 
-    it('checks batch validity and source and avoids recent lines when English is off', 0, () => {
+    it('accepts only an active Minhou batch and picks from the current server items', 0, () => {
       const now = Date.parse('2026-11-27T03:00:00Z');
       const sample: HomePhraseBatch = {
-        generatedAt: '2026-11-27T00:00:00Z', expiresAt: '2026-11-30T00:00:00Z',
-        entries: [{ id: 'ai-0123456789abcdefabcdef01', topic: 'STUDY',
-          text: '试着画出两个概念之间的联系。', sourceTitle: 'Concept Mapping',
-          sourceUrl: 'https://lsc.cornell.edu/how-to-study/concept-maps/' }]
+        generatedAt: '2026-11-27T03:00:00Z', expiresAt: '2026-11-27T03:30:00Z',
+        card: {
+          source: 'server-batch-v2', revision: 'a'.repeat(64), policyRevision: 'b'.repeat(64),
+          pollSeconds: 60, recentHours: 24,
+          show: { phrase: true, date: true, greeting: true, weather: true, atmosphere: true },
+          items: [
+            { id: 'card-0123456789abcdefabcdef01', group: 'ENGLISH_SENTENCE', weight: 1, text: 'Rain in Minhou.', size: 'large' },
+            { id: 'card-0123456789abcdefabcdef02', group: 'FUN', weight: 1, text: '雨点落在窗边。', size: 'large' },
+            { id: 'card-0123456789abcdefabcdef03', group: 'POETRY', weight: 1, text: '晨雨悄落闽侯。', size: 'large' }
+          ]
+        }
       };
       expect(HomeContextRules.batch(JSON.stringify(sample), now) !== undefined).assertTrue();
-      expect(HomeContextRules.batch(JSON.stringify(sample), now + 72 * 60 * 60 * 1000) === undefined).assertTrue();
-      expect(HomeContextRules.validSource('https://lsc.cornell.edu.example.org/a')).assertFalse();
-      const context = new HomePhraseContext(now, 'minhou', undefined, new HomeCourseContext());
-      const prefs = new HomeAppearance();
-      prefs.english = false;
+      expect(HomeContextRules.batch(JSON.stringify(sample), now + 30 * 60 * 1000) === undefined).assertTrue();
       const history = new Map<string, number>();
-      const previous = HomeContextRules.pick(HOME_LOCAL_PHRASES, context, prefs, history, now, 4);
+      const previous = HomeContextRules.pickCard(sample.card, false, history, now, '', 0);
       history.set(previous?.id ?? '', now);
-      const next = HomeContextRules.pick(HOME_LOCAL_PHRASES, context, prefs, history, now, 4);
+      const next = HomeContextRules.pickCard(sample.card, false, history, now, '', 0);
       expect(next?.id !== previous?.id).assertTrue();
-      expect(next?.topic !== 'ENGLISH').assertTrue();
+      expect(next?.group !== 'ENGLISH_SENTENCE').assertTrue();
+      sample.card.source = 'minhou-server-v1';
+      expect(HomeContextRules.batch(JSON.stringify(sample), now) === undefined).assertTrue();
+      sample.card.items = [];
+      expect(HomeContextRules.pickCard(sample.card, false, history, now, '', 0) === undefined).assertTrue();
     });
   });
 }
-
