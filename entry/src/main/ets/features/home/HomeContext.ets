@@ -34,7 +34,6 @@ export class HomeAppearance {
   onlineContent: boolean = true;
   english: boolean = true;
   motion: boolean = true;
-  tone: string = 'GENTLE';
   regionId: string = HOME_DEFAULT_REGION.id;
 
   static read(raw: string): HomeAppearance {
@@ -45,7 +44,6 @@ export class HomeAppearance {
       value.onlineContent = saved.onlineContent !== false;
       value.english = saved.english !== false;
       value.motion = saved.motion !== false;
-      if (['SIMPLE', 'GENTLE', 'PLAYFUL'].indexOf(saved.tone) >= 0) value.tone = saved.tone;
       if (typeof saved.regionId === 'string' && /^[0-9]{1,12}$/.test(saved.regionId)) value.regionId = saved.regionId;
     } catch (_) {}
     return value;
@@ -56,7 +54,6 @@ export interface HomePhrase {
   id: string;
   text: string;
   topic: string;
-  tone: string;
   translation?: string;
   sourceTitle?: string;
   sourceUrl?: string;
@@ -95,8 +92,6 @@ export interface HomeCardItem {
   text: string;
   requires: string[];
   avoids: string[];
-  score: number;
-  tone: string;
   size: string;
   caption?: string;
   credit?: string;
@@ -108,8 +103,6 @@ export interface HomeCardChannel {
   policyRevision: string;
   pollSeconds: number;
   recentHours: number;
-  contextSlack: number;
-  toneWeight: number;
   show: HomeCardSections;
   items: HomeCardItem[];
 }
@@ -252,7 +245,7 @@ export class HomeContextRules {
         if (!entry || !HomeContextRules.online(entry) || !/^ai-[a-f0-9]{24}$/.test(entry.id) ||
           typeof entry.text !== 'string' || entry.text.trim() !== entry.text ||
           entry.text.length < 8 || entry.text.length > 46 || /[\x00-\x1f\x7f]/.test(entry.text) ||
-          ['SIMPLE', 'GENTLE', 'PLAYFUL'].indexOf(entry.tone) < 0 || entry.translation !== undefined ||
+          entry.translation !== undefined ||
           typeof entry.sourceTitle !== 'string' || !entry.sourceTitle.trim() ||
           !HomeContextRules.validSource(entry.sourceUrl) || ids.has(entry.id)) return undefined;
         ids.add(entry.id);
@@ -270,11 +263,10 @@ export class HomeContextRules {
       ![card.show.phrase, card.show.date, card.show.greeting, card.show.weather, card.show.atmosphere]
         .every((show: boolean) => typeof show === 'boolean') ||
       !HomeContextRules.inRange(card.pollSeconds, 30, 900) || !HomeContextRules.inRange(card.recentHours, 1, 168) ||
-      !HomeContextRules.inRange(card.contextSlack, 0, 10) || !HomeContextRules.inRange(card.toneWeight, 0, 5) ||
       !Array.isArray(card.items) || card.items.length > 112) return false;
     return card.items.every((item: HomeCardItem) => !!item && /^card-[0-9a-f]{24}$/.test(item.id) &&
       typeof item.group === 'string' && item.group.length > 0 && item.group.length <= 32 &&
-      HomeContextRules.inRange(item.weight, 1, 10) && HomeContextRules.inRange(item.score, 0, 100) &&
+      HomeContextRules.inRange(item.weight, 1, 10) &&
       Array.isArray(item.requires) && item.requires.length <= 10 && Array.isArray(item.avoids) && item.avoids.length <= 32 &&
       HomeContextRules.singleLine(item.text) && (item.caption === undefined || HomeContextRules.singleLine(item.caption)) &&
       (item.credit === undefined || HomeContextRules.singleLine(item.credit, 180)));
@@ -285,7 +277,7 @@ export class HomeContextRules {
   }
 
   static cardFacts(context: HomePhraseContext, prefs: HomeAppearance): Set<string> {
-    const facts = new Set<string>(['time:' + context.time, 'tone:' + prefs.tone]);
+    const facts = new Set<string>(['time:' + context.time]);
     if (context.weather) facts.add('weather:' + context.weather);
     if (context.course.topic) facts.add('course:' + context.course.topic);
     if (context.solar) facts.add('solar:' + context.solar);
@@ -302,7 +294,7 @@ export class HomeContextRules {
   }
 
   static cardPhrase(item: HomeCardItem): HomePhrase {
-    return { id: item.id, text: item.text, topic: 'GENERAL', tone: 'GENTLE',
+    return { id: item.id, text: item.text, topic: 'GENERAL',
       translation: item.caption, sourceTitle: item.credit, sourceUrl: item.url, cardSize: item.size };
   }
 
@@ -319,26 +311,12 @@ export class HomeContextRules {
     };
     const oldest = Math.min(...pool.map((item: HomeCardItem) => age(item)));
     pool = pool.filter((item: HomeCardItem) => age(item) === oldest);
-    const score = (item: HomeCardItem): number => item.score + (facts.has(item.tone) ? card.toneWeight : 0);
-    const threshold = Math.max(...pool.map((item: HomeCardItem) => score(item))) - card.contextSlack;
-    pool = pool.filter((item: HomeCardItem) => score(item) >= threshold);
-    const previous = eligible.filter((item: HomeCardItem) => item.id === last).map((item: HomeCardItem) => item.group);
-    const diverse = pool.filter((item: HomeCardItem) => previous.indexOf(item.group) < 0);
-    if (diverse.length) pool = diverse;
-    const groups = new Map<string, HomeCardItem[]>();
+    const unique = new Map<string, HomeCardItem>();
     for (const item of pool) {
-      const group = groups.get(item.group) ?? [];
-      if (!group.some((entry: HomeCardItem) => entry.id === item.id)) group.push(item);
-      groups.set(item.group, group);
+      if (!unique.has(item.id)) unique.set(item.id, item);
     }
-    let total = 0;
-    groups.forEach((group: HomeCardItem[]) => { total += group[0].weight; });
-    let ticket = Math.abs(seed) % total;
-    for (const group of groups.values()) {
-      ticket -= group[0].weight;
-      if (ticket < 0) return group[Math.abs(Math.imul(seed, 16777619)) % group.length];
-    }
-    return undefined;
+    const candidates = Array.from(unique.values());
+    return candidates[Math.abs(seed) % candidates.length];
   }
 
   private static validRotation(rotation: HomePhraseRotation | undefined): boolean {
@@ -347,7 +325,7 @@ export class HomeContextRules {
     const ids = new Set<string>();
     for (const entry of rotation.entries) {
       if (!entry || !/^(?:local-[a-z0-9_-]+|(?:ai|manual|news)-[a-f0-9]{24})$/.test(entry.id) || ids.has(entry.id) ||
-        !HomeContextRules.singleLine(entry.text) || ['SIMPLE', 'GENTLE', 'PLAYFUL'].indexOf(entry.tone) < 0 ||
+        !HomeContextRules.singleLine(entry.text) ||
         (['MORNING', 'DAY', 'DUSK', 'NIGHT', 'ENGLISH', 'GENERAL'].indexOf(entry.topic) < 0 &&
           WEATHER_TOPICS.indexOf(entry.topic) < 0 && COURSE_TOPICS.indexOf(entry.topic) < 0 &&
           !HomeContextRules.online(entry)) ||
@@ -476,8 +454,7 @@ export class HomeContextRules {
   }
 
   private static allows(phrase: HomePhrase, context: HomePhraseContext, prefs: HomeAppearance): boolean {
-    if (!prefs.funContent || (phrase.tone !== prefs.tone &&
-      ['POETRY', 'ENGLISH_QUOTE', 'NEWS'].indexOf(phrase.kind ?? '') < 0)) return false;
+    if (!prefs.funContent) return false;
     if (phrase.contexts?.length && (context.importantWeather || (phrase.contexts.indexOf(context.solar) < 0 &&
       !(context.classDay && phrase.contexts.indexOf('CLASS_DAY') >= 0)))) return false;
     if (phrase.kind === 'NEWS') return prefs.onlineContent && !context.course.urgent && !context.importantWeather;
@@ -501,25 +478,10 @@ export class HomeContextRules {
   }
 
   static pick(pool: HomePhrase[], context: HomePhraseContext, prefs: HomeAppearance,
-    seen: Map<string, number>, now: number, seed: number, excluding: string = '', manual: boolean = false): HomePhrase | undefined {
+    seen: Map<string, number>, now: number, seed: number, excluding: string = ''): HomePhrase | undefined {
     const eligible = pool.filter((phrase: HomePhrase) => HomeContextRules.allows(phrase, context, prefs));
     const alternatives = eligible.filter((phrase: HomePhrase) => phrase.id !== excluding);
     let candidates = alternatives.length > 0 ? alternatives : eligible;
-    const priority = context.course.urgent ? context.course.topic
-      : !manual && WEATHER_CHANGES.indexOf(context.weather) >= 0 ? context.weather : '';
-    const prioritized = candidates.filter((phrase: HomePhrase) => priority ? phrase.topic === priority
-      : (phrase.contexts?.indexOf(context.solar) ?? -1) >= 0);
-    const byKind = candidates.some((phrase: HomePhrase) => phrase.kind !== undefined);
-    if (prioritized.length > 0) candidates = prioritized;
-    else if (byKind) {
-      const kind = PHRASE_KINDS[context.period % PHRASE_KINDS.length];
-      const matching = candidates.filter((phrase: HomePhrase) => phrase.kind === kind);
-      if (matching.length) candidates = matching;
-      const contextual = candidates.filter((phrase: HomePhrase) =>
-        phrase.topic === context.course.topic || phrase.topic === context.weather || phrase.topic === context.time ||
-        (context.classDay && (phrase.contexts?.indexOf('CLASS_DAY') ?? -1) >= 0));
-      if (contextual.length) candidates = contextual;
-    }
     if (!candidates.length) return undefined;
     const stamp = (phrase: HomePhrase): number => {
       const time = seen.get(phrase.id) ?? 0;
@@ -527,12 +489,6 @@ export class HomeContextRules {
     };
     const unseen = candidates.filter((phrase: HomePhrase) => stamp(phrase) === 0);
     if (unseen.length) candidates = unseen;
-    const english = candidates.filter((phrase: HomePhrase) => phrase.topic === 'ENGLISH');
-    const other = candidates.filter((phrase: HomePhrase) => phrase.topic !== 'ENGLISH');
-    if (!byKind) {
-      if (seed % 4 === 0 && english.length) candidates = english;
-      else if (other.length) candidates = other;
-    }
     if (!unseen.length) {
       const oldest = Math.min(...candidates.map((phrase: HomePhrase) => stamp(phrase)));
       candidates = candidates.filter((phrase: HomePhrase) => stamp(phrase) === oldest);

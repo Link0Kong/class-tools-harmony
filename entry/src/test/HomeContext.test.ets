@@ -27,7 +27,7 @@ export default function homeContextTest(): void {
       expect(HomeContextRules.weatherTopic(weather, stamp)).assertEqual('CLEAR_NIGHT');
     });
 
-    it('picks a real upcoming course before rain and keeps a same-context reading', 0, () => {
+    it('mixes eligible phrases and keeps a same-context reading', 0, () => {
       const now = new Date(2026, 10, 23, 8, 4).getTime();
       const snapshot = new TtSnapshot();
       snapshot.t = '2026-11-23';
@@ -44,12 +44,18 @@ export default function homeContextTest(): void {
       const context = new HomePhraseContext(now, 'minhou', weather, info);
       const prefs = new HomeAppearance();
       const history = new Map<string, number>();
-      const phrase = HomeContextRules.pick(HOME_LOCAL_PHRASES, context, prefs, history, now, 1);
-      expect(phrase?.topic ?? '').assertEqual('UPCOMING');
+      const phrase = HomeContextRules.pick(HOME_LOCAL_PHRASES.filter((line) => line.topic === 'UPCOMING'),
+        context, prefs, history, now, 1);
+      const topics = new Set<string>();
+      for (let seed = 0; seed < 24; seed++) {
+        topics.add(HomeContextRules.pick(HOME_LOCAL_PHRASES, context, prefs, history, now, seed)?.topic ?? '');
+      }
+      expect(topics.has('UPCOMING') && topics.has('RAIN') && topics.has('GENERAL')).assertTrue();
+      expect(topics.has('ENDED') || topics.has('ENGLISH')).assertFalse();
       if (phrase) {
         const saved = new HomeReading(phrase, context, 0);
         expect(HomeContextRules.keep(saved, context, prefs, now)).assertTrue();
-        prefs.tone = 'PLAYFUL';
+        prefs.funContent = false;
         expect(HomeContextRules.keep(saved, context, prefs, now)).assertFalse();
       }
     });
@@ -123,7 +129,7 @@ export default function homeContextTest(): void {
       const now = Date.parse('2026-11-27T03:00:00Z');
       const sample: HomePhraseBatch = {
         generatedAt: '2026-11-27T00:00:00Z', expiresAt: '2026-11-30T00:00:00Z',
-        entries: [{ id: 'ai-0123456789abcdefabcdef01', topic: 'STUDY', tone: 'GENTLE',
+        entries: [{ id: 'ai-0123456789abcdefabcdef01', topic: 'STUDY',
           text: '试着画出两个概念之间的联系。', sourceTitle: 'Concept Mapping',
           sourceUrl: 'https://lsc.cornell.edu/how-to-study/concept-maps/' }]
       };

@@ -82,20 +82,10 @@ export struct HomeContentSettings {
     if (this.choice.funContent) {
       this.setting('联网文案', this.choice.onlineContent,
         (on: boolean) => { this.update((value: HomeAppearance) => { value.onlineContent = on; }); })
-      this.setting('偶尔显示英语', this.choice.english,
+      this.setting('显示英文句子', this.choice.english,
         (on: boolean) => { this.update((value: HomeAppearance) => { value.english = on; }); })
       this.setting('装饰动效', this.choice.motion,
         (on: boolean) => { this.update((value: HomeAppearance) => { value.motion = on; }); })
-      Text('语气').fontSize(Tokens.F_LABEL).fontColor(Tokens.TEXT_SECONDARY)
-      Flex({ wrap: FlexWrap.Wrap }) {
-        ForEach(['SIMPLE', 'GENTLE', 'PLAYFUL'], (tone: string) => {
-          Button(tone === 'SIMPLE' ? '简洁' : (tone === 'GENTLE' ? '温柔' : '俏皮'))
-            .constraintSize({ minHeight: 48 }).margin({ right: Tokens.SPACE_8, bottom: Tokens.SPACE_8 })
-            .fontColor(Tokens.TEXT_PRIMARY).backgroundColor(this.choice.tone === tone ? Tokens.TINT_TEAL : Tokens.CARD)
-            .accessibilityDescription(this.choice.tone === tone ? '已选' : '')
-            .onClick(() => { this.update((value: HomeAppearance) => { value.tone = tone; }); })
-        }, (tone: string) => tone)
-      }.width('100%')
     }
     Divider().color(Tokens.DIVIDER)
     Column({ space: Tokens.SPACE_4 }) {
