@@ -70,6 +70,30 @@ export default function homeContextTest(): void {
       weather.conditionCode = 150;
       expect(HomeContextRules.atmosphere(weather, new HomePhraseContext(day, 'minhou', weather, course), day))
         .assertEqual(HomeAtmosphere.Night);
+      weather.conditionCode = 103;
+      expect(HomeContextRules.atmosphere(weather, new HomePhraseContext(day, 'minhou', weather, course), day))
+        .assertEqual(HomeAtmosphere.PartlyCloudy);
+      weather.conditionCode = 153;
+      expect(HomeContextRules.atmosphere(weather, new HomePhraseContext(night, 'minhou', weather, course), night))
+        .assertEqual(HomeAtmosphere.Cloud);
+      weather.conditionCode = 154;
+      expect(HomeContextRules.atmosphere(weather, new HomePhraseContext(night, 'minhou', weather, course), night))
+        .assertEqual(HomeAtmosphere.Overcast);
+      weather.conditionCode = 302;
+      expect(HomeContextRules.atmosphere(weather, new HomePhraseContext(night, 'minhou', weather, course), night))
+        .assertEqual(HomeAtmosphere.Storm);
+      weather.conditionCode = 307;
+      expect(HomeContextRules.atmosphere(weather, new HomePhraseContext(night, 'minhou', weather, course), night))
+        .assertEqual(HomeAtmosphere.HeavyRain);
+      weather.conditionCode = 457;
+      expect(HomeContextRules.atmosphere(weather, new HomePhraseContext(night, 'minhou', weather, course), night))
+        .assertEqual(HomeAtmosphere.Snow);
+      weather.conditionCode = 501;
+      expect(HomeContextRules.atmosphere(weather, new HomePhraseContext(day, 'minhou', weather, course), day))
+        .assertEqual(HomeAtmosphere.Fog);
+      weather.conditionCode = 507;
+      expect(HomeContextRules.atmosphere(weather, new HomePhraseContext(night, 'minhou', weather, course), night))
+        .assertEqual(HomeAtmosphere.None);
       expect(HomeContextRules.atmosphere(undefined, new HomePhraseContext(day, 'minhou', undefined, course), day))
         .assertEqual(HomeAtmosphere.None);
       expect(HomeContextRules.atmosphere(undefined, new HomePhraseContext(night, 'minhou', undefined, course), night))

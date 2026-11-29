@@ -58,6 +58,7 @@ export struct HomeScreen {
   @StorageLink('homeContextForeground') @Watch('onContextVisibility') contextForeground: boolean = true;
   @StorageLink('homeContentRevision') @Watch('refreshHomeContext') homeContentRevision: number = 0;
   @State private homeSid: string = '';
+  @State private homeSessionRevision: number = 0;
   @State private homeAppearance: HomeAppearance = new HomeAppearance();
   @State private homeRegion: HomeRegion = HOME_DEFAULT_REGION;
   @State private homeNow: number = Date.now();
@@ -147,6 +148,9 @@ export struct HomeScreen {
   private refreshRunning: boolean = false;
   private refreshSeq: number = 0;
   private homePhraseRequest: number = 0;
+  private homeWeatherRequest: number = 0;
+  private homeVisibilityRevision: number = 0;
+  private homeContextSession = Services.userdata;
   private homeWasVisible: boolean = false;
   private startedAt: number = 0;
   private loadSeq: number = 0;
@@ -198,6 +202,8 @@ export struct HomeScreen {
   aboutToDisappear(): void {
     this.homeWasVisible = false;
     this.homePhraseRequest++;
+    this.homeWeatherRequest++;
+    this.homeVisibilityRevision++;
     if (this.rotateTimer >= 0) {
       clearInterval(this.rotateTimer);
       this.rotateTimer = -1;
@@ -253,6 +259,14 @@ export struct HomeScreen {
   private async refreshHomeContext(): Promise<void> {
     if (!this.contextVisible()) return;
     const sid = Services.currentSid;
+    const session = Services.userdata;
+    const request = ++this.homeWeatherRequest;
+    const revision = this.homeContentRevision;
+    const visibility = this.homeVisibilityRevision;
+    if (this.homeContextSession !== session) {
+      this.homeContextSession = session;
+      this.homeSessionRevision++;
+    }
     if (this.homeSid !== sid) {
       this.homeSid = sid;
       this.homeAppearance = new HomeAppearance();
@@ -263,9 +277,9 @@ export struct HomeScreen {
     }
     if (!sid.length) return;
     if (this.settingsRevision !== this.homeContentRevision) {
-      const revision = this.homeContentRevision;
       const settings = await HomeContextRepository.settings(sid);
-      if (sid !== this.homeSid || revision !== this.homeContentRevision || !this.contextVisible()) return;
+      if (visibility !== this.homeVisibilityRevision || sid !== Services.currentSid || session !== Services.userdata ||
+        revision !== this.homeContentRevision || !this.contextVisible()) return;
       this.settingsRevision = revision;
       this.homeAppearance = settings;
       const region = HomeContextRepository.region(settings.regionId);
@@ -280,7 +294,10 @@ export struct HomeScreen {
     const cached = HomeContextRepository.cachedWeather(regionId, now);
     if (cached !== undefined) this.homeWeather = cached;
     HomeContextRepository.weather(regionId, now).then((weather: HomeWeather | undefined) => {
-      if (sid === this.homeSid && regionId === this.homeRegion.id && this.contextVisible()) this.homeWeather = weather;
+      if (request === this.homeWeatherRequest && sid === Services.currentSid && session === Services.userdata &&
+        revision === this.homeContentRevision && regionId === this.homeRegion.id && this.contextVisible()) {
+        this.homeWeather = weather;
+      }
     });
   }
 
@@ -288,8 +305,12 @@ export struct HomeScreen {
     const visible = this.contextVisible();
     if (visible === this.homeWasVisible) return;
     this.homeWasVisible = visible;
+    this.homeVisibilityRevision++;
     if (visible) this.refreshHomePhrase();
-    else this.homePhraseRequest++;
+    else {
+      this.homePhraseRequest++;
+      this.homeWeatherRequest++;
+    }
   }
 
   private async refreshHomePhrase(): Promise<void> {
@@ -1933,6 +1954,7 @@ export struct HomeScreen {
             Column() {
               HomeContextCard({
                 account: this.homeSid,
+                sessionRevision: this.homeSessionRevision,
                 name: Services.currentName,
                 active: this.contextVisible(),
                 appearance: this.homeAppearance,

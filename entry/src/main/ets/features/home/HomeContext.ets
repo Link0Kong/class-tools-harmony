@@ -132,7 +132,7 @@ export interface HomeWeather {
 }
 
 export enum HomeAtmosphere {
-  None, Rain, Sun, Night
+  None, Rain, Sun, Night, PartlyCloudy, Cloud, Overcast, Fog, Snow, Storm, HeavyRain
 }
 
 export enum HomeTimetableState {
@@ -405,17 +405,21 @@ export class HomeContextRules {
 
   static atmosphere(weather: HomeWeather | undefined, context: HomePhraseContext, now: number): HomeAtmosphere {
     const code = weather?.conditionCode ?? 0;
-    if ((code >= 300 && code <= 318) || code === 350 || code === 351 || code === 399) return HomeAtmosphere.Rain;
-    if (context.importantWeather) return HomeAtmosphere.None;
-    const night = context.time === 'DUSK' || context.time === 'NIGHT';
-    if (code >= 150 && code <= 153) return HomeAtmosphere.Night;
-    if (weather?.conditionCode === 100) {
-      const daylight = HomeContextRules.daylightTopic(weather, now);
-      if (daylight === 'CLEAR_DAY') return HomeAtmosphere.Sun;
-      if (daylight === 'CLEAR_NIGHT') return HomeAtmosphere.Night;
-      return night ? HomeAtmosphere.Night : HomeAtmosphere.Sun;
+    const daylight = weather ? HomeContextRules.daylightTopic(weather, now) : '';
+    const night = daylight ? daylight === 'CLEAR_NIGHT' : context.time === 'DUSK' || context.time === 'NIGHT';
+    if (code >= 302 && code <= 304) return HomeAtmosphere.Storm;
+    if ((context.importantWeather && code >= 300 && code <= 318) || code === 351) return HomeAtmosphere.HeavyRain;
+    if ((code >= 300 && code <= 318) || code === 350 || code === 399) return HomeAtmosphere.Rain;
+    if ((code >= 400 && code <= 410) || code === 456 || code === 457 || code === 499) return HomeAtmosphere.Snow;
+    if (code === 500 || code === 501 || code === 509 || code === 510 || code === 514 || code === 515) {
+      return HomeAtmosphere.Fog;
     }
-    return night ? HomeAtmosphere.Night : HomeAtmosphere.None;
+    if (context.importantWeather) return HomeAtmosphere.None;
+    if (code === 104 || code === 154) return HomeAtmosphere.Overcast;
+    if ((code >= 151 && code <= 153) || (code >= 101 && code <= 103 && night)) return HomeAtmosphere.Cloud;
+    if (code >= 101 && code <= 103) return HomeAtmosphere.PartlyCloudy;
+    if (code === 100 && !night) return HomeAtmosphere.Sun;
+    return code === 150 || night ? HomeAtmosphere.Night : HomeAtmosphere.None;
   }
 
   static course(plan: TtPlan, state: HomeTimetableState, now: number): HomeCourseContext {

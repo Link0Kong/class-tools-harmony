@@ -1,3 +1,5 @@
+import { accessibility } from '@kit.AccessibilityKit';
+import { settings } from '@kit.BasicServicesKit';
 import { AppGlobal } from '../../app/AppGlobal';
 import { HomeContextRepository } from '../../data/home/HomeContextRepository';
 import { HomeDigest } from '../../features/home/HomeDigest';
@@ -11,6 +13,8 @@ import { Tokens } from '../theme/Tokens';
 export struct HomeContextCard {
   @Prop @Watch('changeAccount') account: string = '';
   @Prop name: string = '';
+  @Prop @Watch('update') sessionRevision: number = 0;
+  @StorageProp('immersiveToolDark') @Watch('update') dark: boolean = false;
   @Prop @Watch('update') now: number = Date.now();
   @Prop @Watch('update') appearance: HomeAppearance = new HomeAppearance();
   @Prop @Watch('update') region: HomeRegion = HOME_DEFAULT_REGION;
@@ -29,6 +33,8 @@ export struct HomeContextCard {
   private revision: number = 0;
   private ready: boolean = false;
   private feedbackTimer: number = -1;
+  private feedbackScope: string = '';
+  private feedbackGeneration: number = 0;
 
   aboutToAppear(): void {
     this.changeAccount();
@@ -85,7 +91,7 @@ export struct HomeContextCard {
   }
 
   private update(): void {
-    if (!this.active || this.response !== this.scene()) this.clearFeedback();
+    if (this.response !== HomeAtmosphere.None && this.feedbackScope !== this.iconScope()) this.clearFeedback();
     const snapshot = this.snapshot;
     if (!this.active || !this.ready || !snapshot || this.selectedRefresh === snapshot.sequence) return;
     this.selectedRefresh = snapshot.sequence;
@@ -140,16 +146,57 @@ export struct HomeContextCard {
   }
 
   private clearFeedback(): void {
+    this.feedbackGeneration++;
     clearTimeout(this.feedbackTimer);
     this.feedbackTimer = -1;
     this.response = HomeAtmosphere.None;
   }
 
-  private showResponse(scene: HomeAtmosphere): void {
-    if (!this.active || scene !== this.scene()) return;
-    clearTimeout(this.feedbackTimer);
-    this.response = scene;
-    this.feedbackTimer = setTimeout(() => { this.clearFeedback(); }, 2200);
+  private iconScope(): string {
+    const facts = this.facts();
+    return JSON.stringify([
+      this.account, this.sessionRevision, this.active, this.region.id, facts, this.scene(), this.snapshot?.sequence,
+      this.appearance.funContent, this.appearance.motion, this.dark, new Date(this.now).toDateString()
+    ]);
+  }
+
+  private allowsMotion(): boolean {
+    if (!this.appearance.motion || this.context().importantWeather) return false;
+    const context = AppGlobal.context;
+    if (!context) return true;
+    try {
+      return settings.getValueSync(context, settings.display.ANIMATOR_DURATION_SCALE, '1') !== '0';
+    } catch (_) {
+      return true;
+    }
+  }
+
+  private showResponse(scene: HomeAtmosphere): boolean {
+    if (!this.active || scene !== this.scene() || this.response !== HomeAtmosphere.None) return false;
+    this.feedbackScope = this.iconScope();
+    const generation = ++this.feedbackGeneration;
+    const motion = this.allowsMotion();
+    if (motion) {
+      this.getUIContext().animateTo({ duration: 150 }, () => { this.response = scene; });
+    } else {
+      this.response = scene;
+    }
+    const context = AppGlobal.context;
+    if (context) {
+      const event = new accessibility.EventInfo('announceForAccessibilityNotInterrupt',
+        context.abilityInfo.bundleName, 'click');
+      event.textAnnouncedForAccessibility = homeAtmosphereFeedback(scene);
+      accessibility.sendAccessibilityEvent(event).catch(() => {});
+    }
+    this.feedbackTimer = setTimeout(() => {
+      if (generation !== this.feedbackGeneration) return;
+      if (motion && this.allowsMotion()) {
+        this.getUIContext().animateTo({ duration: 150 }, () => { this.clearFeedback(); });
+      } else {
+        this.clearFeedback();
+      }
+    }, 2200);
+    return motion;
   }
 
   private weatherLabel(): string {
@@ -173,61 +220,71 @@ export struct HomeContextCard {
     return phrase?.translation && this.snapshot?.batch?.englishTypography === 'extraLarge' ? Tokens.F_TITLE : Tokens.F_HEADING;
   }
 
-  private cardVisible(): Visibility {
+  private hasText(): boolean {
     const show = this.channel()?.show;
-    return !show || show.phrase || show.date || show.greeting || show.weather || show.atmosphere ?
+    return show?.date !== false || show?.greeting !== false || this.visiblePhrase() !== undefined;
+  }
+
+  private showsWeather(): boolean {
+    return this.channel()?.show.weather !== false && this.facts() !== undefined;
+  }
+
+  private cardVisible(): Visibility {
+    return this.hasText() || this.showsWeather() || this.scene() !== HomeAtmosphere.None ?
       Visibility.Visible : Visibility.None;
   }
 
   build() {
     Column({ space: Tokens.SPACE_8 }) {
-      Row({ space: Tokens.SPACE_4 }) {
-        Column({ space: Tokens.SPACE_8 }) {
-          Flex({ wrap: FlexWrap.Wrap, alignItems: ItemAlign.Center }) {
-            if (this.channel()?.show.date !== false) {
-              Text(HomeDigest.dateText(new Date(this.now)) + ' ' + ['周日', '周一', '周二', '周三', '周四', '周五', '周六'][new Date(this.now).getDay()])
-                .fontSize(Tokens.F_LABEL).fontColor(Tokens.TEXT_SECONDARY).margin({ right: Tokens.SPACE_12 })
+      if (this.hasText() || this.scene() !== HomeAtmosphere.None) {
+        Row({ space: Tokens.SPACE_4 }) {
+          Column({ space: Tokens.SPACE_8 }) {
+            Flex({ wrap: FlexWrap.Wrap, alignItems: ItemAlign.Center }) {
+              if (this.channel()?.show.date !== false) {
+                Text(HomeDigest.dateText(new Date(this.now)) + ' ' + ['周日', '周一', '周二', '周三', '周四', '周五', '周六'][new Date(this.now).getDay()])
+                  .fontSize(Tokens.F_LABEL).fontColor(Tokens.TEXT_SECONDARY).margin({ right: Tokens.SPACE_12 })
+              }
+              if (this.channel()?.show.greeting !== false) {
+                Text(this.greeting()).fontSize(Tokens.F_LABEL).fontColor(Tokens.TEXT_SECONDARY)
+                  .constraintSize({ maxWidth: '100%' }).maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis })
+                  .id('home_context_greeting')
+              }
+            }.width('100%')
+            if (this.visiblePhrase() !== undefined) {
+              Text(this.visiblePhrase()?.text ?? '')
+                .fontSize(this.phraseSize())
+                .fontWeight(FontWeight.Medium).fontColor(Tokens.TEXT_PRIMARY)
+                .width('100%').id('home_context_phrase')
+                .onVisibleAreaChange([0, 0.15], (visible: boolean, ratio: number) => {
+                  this.shown = visible && ratio >= 0.15;
+                  this.recordSoon();
+                })
+              if (this.visiblePhrase()?.translation) {
+                Text(this.visiblePhrase()?.translation ?? '').fontSize(Tokens.F_CAPTION)
+                  .fontColor(Tokens.TEXT_SECONDARY).width('100%').id('home_context_translation')
+              }
+              if (HomeContextRules.credit(this.visiblePhrase())) {
+                this.sourceCredit(HomeContextRules.credit(this.visiblePhrase()),
+                  HomeContextRules.creditUrl(this.visiblePhrase()?.sourceUrl))
+              }
             }
-            if (this.channel()?.show.greeting !== false) {
-              Text(this.greeting()).fontSize(Tokens.F_LABEL).fontColor(Tokens.TEXT_SECONDARY)
-                .constraintSize({ maxWidth: '100%' }).maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis })
-                .id('home_context_greeting')
-            }
-          }.width('100%')
-          if (this.visiblePhrase() !== undefined) {
-            Text(this.visiblePhrase()?.text ?? '')
-              .fontSize(this.phraseSize())
-              .fontWeight(FontWeight.Medium).fontColor(Tokens.TEXT_PRIMARY)
-              .width('100%').id('home_context_phrase')
-              .onVisibleAreaChange([0, 0.15], (visible: boolean, ratio: number) => {
-                this.shown = visible && ratio >= 0.15;
-                this.recordSoon();
-              })
-            if (this.visiblePhrase()?.translation) {
-              Text(this.visiblePhrase()?.translation ?? '').fontSize(Tokens.F_CAPTION)
-                .fontColor(Tokens.TEXT_SECONDARY).width('100%').id('home_context_translation')
-            }
-            if (HomeContextRules.credit(this.visiblePhrase())) {
-              this.sourceCredit(HomeContextRules.credit(this.visiblePhrase()),
-                HomeContextRules.creditUrl(this.visiblePhrase()?.sourceUrl))
-            }
+          }.layoutWeight(1).alignItems(HorizontalAlign.Start)
+          if (this.scene() !== HomeAtmosphere.None) {
+            HomeAtmosphereIcon({
+              scene: this.scene(), motion: this.appearance.motion, active: this.active, scope: this.iconScope(),
+              onTap: (scene: HomeAtmosphere): boolean => this.showResponse(scene)
+            })
           }
-        }.layoutWeight(1).alignItems(HorizontalAlign.Start)
-        if (this.scene() !== HomeAtmosphere.None) {
-          HomeAtmosphereIcon({
-            scene: this.scene(), motion: this.appearance.motion, active: this.active,
-            onTap: (scene: HomeAtmosphere) => { this.showResponse(scene); }
-          })
-        }
-      }.width('100%').alignItems(VerticalAlign.Top)
-      if (this.facts() !== undefined && this.channel()?.show.weather !== false) {
+        }.width('100%').alignItems(VerticalAlign.Top)
+      }
+      if (this.showsWeather()) {
         if (this.visiblePhrase() !== undefined) Divider().color(Tokens.DIVIDER)
         Text(this.weatherLabel()).fontSize(Tokens.F_LABEL).fontColor(Tokens.TEXT_PRIMARY)
           .width('100%').id('home_context_weather')
         HomeWeatherAttribution({ attributions: this.facts()?.attributions ?? [] })
       }
       if (this.response !== HomeAtmosphere.None) {
-        Text(homeAtmosphereFeedback(this.response)).fontSize(Tokens.F_CAPTION).fontColor(Tokens.TEXT_SECONDARY)
+        Text(homeAtmosphereFeedback(this.response)).fontSize(Tokens.F_CAPTION).fontColor(Tokens.TEXT_PRIMARY)
           .width('100%').id('home_context_feedback')
       }
     }
