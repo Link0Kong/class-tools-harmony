@@ -1,7 +1,7 @@
 import { AppGlobal } from '../../app/AppGlobal';
 import { HomeContextRepository } from '../../data/home/HomeContextRepository';
 import { HomeDigest } from '../../features/home/HomeDigest';
-import { HOME_DEFAULT_REGION, HomeAppearance, HomeAtmosphere, HomeContextRules, HomeCourseContext, HomePhrase,
+import { HOME_DEFAULT_REGION, HomeAppearance, HomeAtmosphere, HomeCardChannel, HomeCardItem, HomeContextRules, HomeCourseContext, HomePhrase,
   HomePhraseBatch, HomePhraseContext, HomeReading, HomeRegion, HomeWeather } from '../../features/home/HomeContext';
 import { HOME_LOCAL_PHRASES } from '../../features/home/HomePhrases';
 import { HomeAtmosphereIcon, homeAtmosphereFeedback } from './HomeAtmosphereIcon';
@@ -13,6 +13,7 @@ export struct HomeContextCard {
   @Prop name: string = '';
   @Prop @Watch('update') now: number = Date.now();
   @Prop @Watch('update') openedAt: number = 0;
+  @Prop @Watch('update') refresh: number = 0;
   @Prop @Watch('update') appearance: HomeAppearance = new HomeAppearance();
   @Prop @Watch('update') region: HomeRegion = HOME_DEFAULT_REGION;
   @Prop @Watch('update') weather: HomeWeather | undefined = undefined;
@@ -26,6 +27,7 @@ export struct HomeContextCard {
   private history: Map<string, number> = new Map();
   private shown: boolean = false;
   private lastRecorded: string = '';
+  private lastPicked: string = '';
   private revision: number = 0;
   private ready: boolean = false;
   private feedbackTimer: number = -1;
@@ -47,6 +49,7 @@ export struct HomeContextCard {
     this.reading = undefined;
     this.history = new Map();
     this.lastRecorded = '';
+    this.lastPicked = '';
     this.clearFeedback();
     const history = await HomeContextRepository.readHistory(sid, this.now);
     if (revision !== this.revision || sid !== this.account) return;
@@ -64,13 +67,14 @@ export struct HomeContextCard {
   }
 
   private scene(): HomeAtmosphere {
-    return this.appearance.funContent
+    return this.appearance.funContent && this.channel()?.show.atmosphere !== false
       ? HomeContextRules.atmosphere(this.facts(), this.context(), this.now) : HomeAtmosphere.None;
   }
 
   private seed(context: HomePhraseContext): number {
-    const date = new Date(this.now);
-    return date.getDate() * 31 + context.period + this.account.length;
+    let seed = this.refresh + Math.floor(this.openedAt % 2147483647) + context.period;
+    for (let i = 0; i < this.account.length; i++) seed = Math.imul(31, seed) + this.account.charCodeAt(i);
+    return seed;
   }
 
   private fallback(): HomePhrase | undefined {
@@ -87,7 +91,20 @@ export struct HomeContextCard {
       ? this.batch : undefined;
   }
 
+  private channel(): HomeCardChannel | undefined {
+    return this.validBatch()?.card;
+  }
+
   private keep(current: HomeReading, context: HomePhraseContext): boolean {
+    const card = this.channel();
+    if (card) {
+      const facts = HomeContextRules.cardFacts(context, this.appearance);
+      return card.show.phrase && current.channelRevision === card.revision &&
+        current.time === context.time && current.weather === context.weather && current.solar === context.solar &&
+        current.classDay === context.classDay && current.course === context.course.topic &&
+        (!context.course.urgent || current.occurrence === context.course.occurrence) &&
+        card.items.some((item: HomeCardItem) => item.id === current.phrase.id && HomeContextRules.cardAllows(item, facts));
+    }
     const rotation = this.validBatch()?.rotation;
     if (rotation || !HomeContextRules.online(current.phrase)) {
       const phrase = (rotation?.entries ?? HOME_LOCAL_PHRASES).find((entry: HomePhrase) => entry.id === current.phrase.id);
@@ -97,10 +114,11 @@ export struct HomeContextCard {
   }
 
   private visiblePhrase(): HomePhrase | undefined {
-    if (!this.appearance.funContent) return undefined;
+    const card = this.channel();
+    if (!this.appearance.funContent || card?.show.phrase === false) return undefined;
     const current = this.reading;
     return current && this.keep(current, this.context())
-      ? current.phrase : this.fallback();
+      ? current.phrase : card ? undefined : this.fallback();
   }
 
   private update(): void {
@@ -109,8 +127,21 @@ export struct HomeContextCard {
     if (this.appearance.onlineContent && !this.contentReady) return;
     const context = this.context();
     const current = this.reading;
-    if (current && current.period !== context.period) this.reading = undefined;
-    if (current && current.openedAt === this.openedAt && current.course === context.course.topic && this.keep(current, context)) {
+    const card = this.channel();
+    if (current && (card ? current.channelRevision !== card.revision : current.period !== context.period || current.channelRevision)) {
+      this.reading = undefined;
+    }
+    if (current && current.openedAt === this.openedAt && current.refresh === this.refresh &&
+      current.course === context.course.topic && this.keep(current, context)) {
+      this.recordSoon();
+      return;
+    }
+    if (card) {
+      const next = HomeContextRules.pickCard(card, HomeContextRules.cardFacts(context, this.appearance),
+        this.history, this.now, this.lastPicked || this.lastSeen(), this.seed(context));
+      this.reading = next ? new HomeReading(HomeContextRules.cardPhrase(next), context, 0, this.openedAt,
+        this.refresh, card.revision) : undefined;
+      if (next) this.lastPicked = next.id;
       this.recordSoon();
       return;
     }
@@ -122,7 +153,8 @@ export struct HomeContextCard {
       this.seed(context), current?.phrase.id ?? this.lastSeen());
     if (!next) return;
     const expiry = HomeContextRules.online(next) ? Date.parse(batch?.expiresAt ?? '') : 0;
-    this.reading = new HomeReading(next, context, expiry, this.openedAt);
+    this.reading = new HomeReading(next, context, expiry, this.openedAt, this.refresh);
+    this.lastPicked = next.id;
     this.recordSoon();
   }
 
@@ -141,13 +173,14 @@ export struct HomeContextCard {
   private recordSoon(): void {
     const id = this.reading?.phrase.id;
     const openedAt = this.openedAt;
-    const record = this.context().period + '/' + openedAt + '/' + id;
+    const refresh = this.refresh;
+    const record = (this.channel()?.revision ?? this.context().period) + '/' + openedAt + '/' + refresh + '/' + id;
     if (!this.shown || !this.active || !id || this.lastRecorded === record) return;
     const revision = this.revision;
     setTimeout(() => {
       const current = this.reading;
       if (revision !== this.revision || !this.shown || !this.active || !current || this.lastRecorded === record ||
-        current.openedAt !== openedAt || this.openedAt !== openedAt ||
+        current.openedAt !== openedAt || this.openedAt !== openedAt || current.refresh !== refresh || this.refresh !== refresh ||
         current.phrase.id !== id || this.visiblePhrase()?.id !== id) return;
       this.lastRecorded = record;
       this.history.set(id, this.now);
@@ -183,22 +216,36 @@ export struct HomeContextCard {
     return name.length > 0 ? hello + '，' + name : hello;
   }
 
+  private phraseSize(): number {
+    const phrase = this.visiblePhrase();
+    if (this.channel()) return phrase?.cardSize === 'extraLarge' ? Tokens.F_TITLE : Tokens.F_HEADING;
+    return phrase?.translation && this.validBatch()?.englishTypography === 'extraLarge' ? Tokens.F_TITLE : Tokens.F_HEADING;
+  }
+
+  private cardVisible(): Visibility {
+    const show = this.channel()?.show;
+    return !show || show.phrase || show.date || show.greeting || show.weather || show.atmosphere ?
+      Visibility.Visible : Visibility.None;
+  }
+
   build() {
     Column({ space: Tokens.SPACE_8 }) {
       Row({ space: Tokens.SPACE_4 }) {
         Column({ space: Tokens.SPACE_8 }) {
           Flex({ wrap: FlexWrap.Wrap, alignItems: ItemAlign.Center }) {
-            Text(HomeDigest.dateText(new Date(this.now)) + ' ' + ['周日', '周一', '周二', '周三', '周四', '周五', '周六'][new Date(this.now).getDay()])
-              .fontSize(Tokens.F_LABEL).fontColor(Tokens.TEXT_SECONDARY).margin({ right: Tokens.SPACE_12 })
-            Text(this.greeting()).fontSize(Tokens.F_LABEL).fontColor(Tokens.TEXT_SECONDARY)
-              .constraintSize({ maxWidth: '100%' }).maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis })
-              .id('home_context_greeting')
+            if (this.channel()?.show.date !== false) {
+              Text(HomeDigest.dateText(new Date(this.now)) + ' ' + ['周日', '周一', '周二', '周三', '周四', '周五', '周六'][new Date(this.now).getDay()])
+                .fontSize(Tokens.F_LABEL).fontColor(Tokens.TEXT_SECONDARY).margin({ right: Tokens.SPACE_12 })
+            }
+            if (this.channel()?.show.greeting !== false) {
+              Text(this.greeting()).fontSize(Tokens.F_LABEL).fontColor(Tokens.TEXT_SECONDARY)
+                .constraintSize({ maxWidth: '100%' }).maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis })
+                .id('home_context_greeting')
+            }
           }.width('100%')
           if (this.visiblePhrase() !== undefined) {
             Text(this.visiblePhrase()?.text ?? '')
-              .fontSize(this.visiblePhrase()?.translation && this.appearance.onlineContent &&
-                this.batch && Date.parse(this.batch.expiresAt) > this.now && this.batch.englishTypography === 'extraLarge'
-                ? Tokens.F_TITLE : Tokens.F_HEADING)
+              .fontSize(this.phraseSize())
               .fontWeight(FontWeight.Medium).fontColor(Tokens.TEXT_PRIMARY)
               .width('100%').id('home_context_phrase')
               .onVisibleAreaChange([0, 0.15], (visible: boolean, ratio: number) => {
@@ -222,7 +269,7 @@ export struct HomeContextCard {
           })
         }
       }.width('100%').alignItems(VerticalAlign.Top)
-      if (this.facts() !== undefined) {
+      if (this.facts() !== undefined && this.channel()?.show.weather !== false) {
         if (this.visiblePhrase() !== undefined) Divider().color(Tokens.DIVIDER)
         Text(this.weatherLabel()).fontSize(Tokens.F_LABEL).fontColor(Tokens.TEXT_PRIMARY)
           .width('100%').id('home_context_weather')
@@ -235,6 +282,7 @@ export struct HomeContextCard {
     }
     .width('100%').alignItems(HorizontalAlign.Start).padding(Tokens.CARD_PADDING)
     .backgroundColor(Tokens.CARD_STRONG).borderRadius(Tokens.RADIUS_CARD).border({ width: 1, color: Tokens.CARD_EDGE })
+    .visibility(this.cardVisible())
   }
 
   @Builder

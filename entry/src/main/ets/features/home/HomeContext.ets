@@ -63,6 +63,7 @@ export interface HomePhrase {
   kind?: string;
   contexts?: string[];
   generated?: boolean;
+  cardSize?: string;
 }
 
 export interface HomePhraseBatch {
@@ -71,6 +72,41 @@ export interface HomePhraseBatch {
   entries: HomePhrase[];
   englishTypography?: string;
   rotation?: HomePhraseRotation;
+  card?: HomeCardChannel;
+}
+
+export interface HomeCardSections {
+  phrase: boolean;
+  date: boolean;
+  greeting: boolean;
+  weather: boolean;
+  atmosphere: boolean;
+}
+
+export interface HomeCardItem {
+  id: string;
+  group: string;
+  weight: number;
+  text: string;
+  requires: string[];
+  avoids: string[];
+  score: number;
+  tone: string;
+  size: string;
+  caption?: string;
+  credit?: string;
+  url?: string;
+}
+
+export interface HomeCardChannel {
+  revision: string;
+  policyRevision: string;
+  pollSeconds: number;
+  recentHours: number;
+  contextSlack: number;
+  toneWeight: number;
+  show: HomeCardSections;
+  items: HomeCardItem[];
 }
 
 export interface HomePhraseRotation {
@@ -156,8 +192,11 @@ export class HomeReading {
   period: number;
   solar: string;
   classDay: boolean;
+  refresh: number;
+  channelRevision: string;
 
-  constructor(phrase: HomePhrase, context: HomePhraseContext, expiresAt: number, openedAt: number = 0) {
+  constructor(phrase: HomePhrase, context: HomePhraseContext, expiresAt: number, openedAt: number = 0,
+    refresh: number = 0, channelRevision: string = '') {
     this.phrase = phrase;
     this.day = context.day;
     this.time = context.time;
@@ -170,6 +209,8 @@ export class HomeReading {
     this.period = context.period;
     this.solar = context.solar;
     this.classDay = context.classDay;
+    this.refresh = refresh;
+    this.channelRevision = channelRevision;
   }
 }
 
@@ -198,8 +239,9 @@ export class HomeContextRules {
       const value = JSON.parse(raw) as HomePhraseBatch;
       const start = Date.parse(value.generatedAt);
       const end = Date.parse(value.expiresAt);
-      if (!(start <= now && now < end && end - start <= CONTENT_LIFETIME) ||
-        !Array.isArray(value.entries) || value.entries.length > 12) return undefined;
+      if (!(start <= now && now < end && end - start <= CONTENT_LIFETIME)) return undefined;
+      if (value.card) return HomeContextRules.validCard(value.card) ? value : undefined;
+      if (!Array.isArray(value.entries) || value.entries.length > 12) return undefined;
       const ids = new Set<string>();
       for (const entry of value.entries) {
         if (!entry || !HomeContextRules.online(entry) || !/^ai-[a-f0-9]{24}$/.test(entry.id) ||
@@ -215,6 +257,83 @@ export class HomeContextRules {
     } catch (_) {
       return undefined;
     }
+  }
+
+  private static validCard(card: HomeCardChannel): boolean {
+    const rev = /^[0-9a-f]{64}$/;
+    if (!rev.test(card.revision) || !rev.test(card.policyRevision) || !card.show ||
+      ![card.show.phrase, card.show.date, card.show.greeting, card.show.weather, card.show.atmosphere]
+        .every((show: boolean) => typeof show === 'boolean') ||
+      !HomeContextRules.inRange(card.pollSeconds, 30, 900) || !HomeContextRules.inRange(card.recentHours, 1, 168) ||
+      !HomeContextRules.inRange(card.contextSlack, 0, 10) || !HomeContextRules.inRange(card.toneWeight, 0, 5) ||
+      !Array.isArray(card.items) || card.items.length > 112) return false;
+    return card.items.every((item: HomeCardItem) => !!item && /^card-[0-9a-f]{24}$/.test(item.id) &&
+      typeof item.group === 'string' && item.group.length > 0 && item.group.length <= 32 &&
+      HomeContextRules.inRange(item.weight, 1, 10) && HomeContextRules.inRange(item.score, 0, 100) &&
+      Array.isArray(item.requires) && item.requires.length <= 10 && Array.isArray(item.avoids) && item.avoids.length <= 32 &&
+      HomeContextRules.singleLine(item.text) && (item.caption === undefined || HomeContextRules.singleLine(item.caption)) &&
+      (item.credit === undefined || HomeContextRules.singleLine(item.credit, 180)));
+  }
+
+  private static inRange(value: number, low: number, high: number): boolean {
+    return Number.isInteger(value) && value >= low && value <= high;
+  }
+
+  static cardFacts(context: HomePhraseContext, prefs: HomeAppearance): Set<string> {
+    const facts = new Set<string>(['time:' + context.time, 'tone:' + prefs.tone]);
+    if (context.weather) facts.add('weather:' + context.weather);
+    if (context.course.topic) facts.add('course:' + context.course.topic);
+    if (context.solar) facts.add('solar:' + context.solar);
+    if (context.classDay) facts.add('day:CLASS_DAY');
+    if (context.importantWeather) facts.add('alert:weather');
+    if (context.course.urgent) facts.add('alert:course');
+    if (prefs.english) facts.add('pref:english');
+    return facts;
+  }
+
+  static cardAllows(item: HomeCardItem, facts: Set<string>): boolean {
+    return item.requires.every((fact: string) => facts.has(fact)) &&
+      !item.avoids.some((fact: string) => facts.has(fact));
+  }
+
+  static cardPhrase(item: HomeCardItem): HomePhrase {
+    return { id: item.id, text: item.text, topic: 'GENERAL', tone: 'GENTLE',
+      translation: item.caption, sourceTitle: item.credit, sourceUrl: item.url, cardSize: item.size };
+  }
+
+  static pickCard(card: HomeCardChannel, facts: Set<string>, history: Map<string, number>, now: number,
+    last: string, seed: number): HomeCardItem | undefined {
+    if (!card.show.phrase) return undefined;
+    const eligible = card.items.filter((item: HomeCardItem) => HomeContextRules.cardAllows(item, facts));
+    let pool = eligible.filter((item: HomeCardItem) => item.id !== last);
+    if (!pool.length) pool = eligible;
+    if (!pool.length) return undefined;
+    const age = (item: HomeCardItem): number => {
+      const stamp = history.get(item.id) ?? 0;
+      return stamp <= now && now - stamp <= card.recentHours * 3600000 ? stamp : 0;
+    };
+    const oldest = Math.min(...pool.map((item: HomeCardItem) => age(item)));
+    pool = pool.filter((item: HomeCardItem) => age(item) === oldest);
+    const score = (item: HomeCardItem): number => item.score + (facts.has(item.tone) ? card.toneWeight : 0);
+    const threshold = Math.max(...pool.map((item: HomeCardItem) => score(item))) - card.contextSlack;
+    pool = pool.filter((item: HomeCardItem) => score(item) >= threshold);
+    const previous = eligible.filter((item: HomeCardItem) => item.id === last).map((item: HomeCardItem) => item.group);
+    const diverse = pool.filter((item: HomeCardItem) => previous.indexOf(item.group) < 0);
+    if (diverse.length) pool = diverse;
+    const groups = new Map<string, HomeCardItem[]>();
+    for (const item of pool) {
+      const group = groups.get(item.group) ?? [];
+      if (!group.some((entry: HomeCardItem) => entry.id === item.id)) group.push(item);
+      groups.set(item.group, group);
+    }
+    let total = 0;
+    groups.forEach((group: HomeCardItem[]) => { total += group[0].weight; });
+    let ticket = Math.abs(seed) % total;
+    for (const group of groups.values()) {
+      ticket -= group[0].weight;
+      if (ticket < 0) return group[Math.abs(Math.imul(seed, 16777619)) % group.length];
+    }
+    return undefined;
   }
 
   private static validRotation(rotation: HomePhraseRotation | undefined): boolean {
@@ -239,8 +358,8 @@ export class HomeContextRules {
     return true;
   }
 
-  private static singleLine(value: string | undefined): boolean {
-    return typeof value === 'string' && !!value.trim() && value.length <= 120 && !/[\x00-\x1f\x7f-\x9f]/.test(value);
+  private static singleLine(value: string | undefined, limit: number = 120): boolean {
+    return typeof value === 'string' && !!value.trim() && value.length <= limit && !/[\x00-\x1f\x7f-\x9f]/.test(value);
   }
 
   static validWeather(value: HomeWeather | undefined, regionId: string, now: number): boolean {

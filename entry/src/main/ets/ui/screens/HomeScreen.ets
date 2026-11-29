@@ -148,6 +148,7 @@ export struct HomeScreen {
   private clockTimer: number = -1;
   private refreshRunning: boolean = false;
   private refreshSeq: number = 0;
+  @State private homePhraseRefresh: number = 0;
   private startedAt: number = 0;
   private loadSeq: number = 0;
   private readyFired: boolean = false;
@@ -225,7 +226,7 @@ export struct HomeScreen {
     this.clockTimer = setTimeout(() => {
       this.tickClock();
       this.scheduleClock();
-    }, 60000 - Date.now() % 60000);
+    }, 30000 - Date.now() % 30000);
   }
 
   private tickClock(): void {
@@ -279,13 +280,13 @@ export struct HomeScreen {
     HomeContextRepository.weather(regionId, now).then((weather: HomeWeather | undefined) => {
       if (sid === this.homeSid && regionId === this.homeRegion.id && this.contextVisible()) this.homeWeather = weather;
     });
-    if (!this.homeAppearance.funContent || !this.homeAppearance.onlineContent) return;
+    if (!this.homeAppearance.onlineContent) return;
     const cachedBatch = await HomeContextRepository.cachedContent(now);
     if (sid === this.homeSid && this.contextVisible()) {
       if (cachedBatch) this.homeBatch = cachedBatch;
       this.homeContentReady = true;
     }
-    if (!this.contextVisible() || sid !== this.homeSid || !this.homeAppearance.funContent || !this.homeAppearance.onlineContent) return;
+    if (!this.contextVisible() || sid !== this.homeSid || !this.homeAppearance.onlineContent) return;
     const batch = await HomeContextRepository.content(now);
     if (sid === this.homeSid && this.contextVisible()) this.homeBatch = batch;
   }
@@ -415,6 +416,8 @@ export struct HomeScreen {
    * refreshing 只由系统置 true，这里只负责置 false。
    */
   private refreshNow(): void {
+    this.homePhraseRefresh++;
+    this.refreshHomeContext();
     const token: number = this.refreshSeq + 1;
     this.refreshSeq = token;
     if (this.refreshTimer >= 0) {
@@ -1924,6 +1927,7 @@ export struct HomeScreen {
                 region: this.homeRegion,
                 now: Math.max(this.homeNow, this.homeOpenedAt),
                 openedAt: this.homeOpenedAt,
+                refresh: this.homePhraseRefresh,
                 weather: this.homeWeather,
                 course: this.courseContext(),
                 batch: this.homeBatch,

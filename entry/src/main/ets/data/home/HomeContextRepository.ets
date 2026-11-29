@@ -2,14 +2,14 @@ import { preferences } from '@kit.ArkData';
 import { util } from '@kit.ArkTS';
 import { http } from '@kit.NetworkKit';
 import { AppGlobal } from '../../app/AppGlobal';
-import { HOME_CONTENT_PERIOD, HOME_DEFAULT_REGION, HOME_WEATHER_INTERVAL, HomeAppearance, HomeContextRules, HomePhraseBatch,
+import { HOME_DEFAULT_REGION, HOME_WEATHER_INTERVAL, HomeAppearance, HomeContextRules, HomePhraseBatch,
   HomeRegion, HomeWeather } from '../../features/home/HomeContext';
 
 const ENDPOINT: string = 'https://tool.furina.fun/home-context';
 const PREF_NAME: string = 'ct_home_context_v1';
 const MAX_BODY: number = 64 * 1024;
 const CONTENT_RETRY: number = 2 * 60 * 1000;
-const HISTORY_LIMIT: number = 96;
+const HISTORY_LIMIT: number = 160;
 const HISTORY_AGE: number = 7 * 24 * 60 * 60 * 1000;
 
 interface WeatherAttempt {
@@ -33,6 +33,7 @@ export class HomeContextRepository {
   private static batch: HomePhraseBatch | undefined = undefined;
   private static contentRequest: Promise<HomePhraseBatch | undefined> | undefined = undefined;
   private static lastContentAttempt: number = 0;
+  private static contentExpiresAt: number = 0;
   private static loadedBatch: boolean = false;
   private static appearance = new Map<string, HomeAppearance>();
   private static writes: Promise<void> = Promise.resolve();
@@ -204,6 +205,7 @@ export class HomeContextRepository {
       const raw = await HomeContextRepository.get('public_batch');
       if (!HomeContextRepository.loadedBatch) {
         HomeContextRepository.batch = HomeContextRules.batch(raw, now);
+        HomeContextRepository.contentExpiresAt = Date.parse(HomeContextRepository.batch?.expiresAt ?? '') || 0;
         HomeContextRepository.loadedBatch = true;
         if (raw && !HomeContextRepository.batch) await HomeContextRepository.put('public_batch', '');
       }
@@ -221,8 +223,10 @@ export class HomeContextRepository {
     const current = await HomeContextRepository.cachedContent(now);
     const pending = HomeContextRepository.contentRequest;
     if (pending) return await pending;
-    if (Math.floor(now / HOME_CONTENT_PERIOD) === Math.floor(HomeContextRepository.lastContentAttempt / HOME_CONTENT_PERIOD) &&
-      now >= HomeContextRepository.lastContentAttempt && now - HomeContextRepository.lastContentAttempt < CONTENT_RETRY) {
+    const retry = current?.card ? current.card.pollSeconds * 1000 : CONTENT_RETRY;
+    const last = HomeContextRepository.lastContentAttempt;
+    const end = HomeContextRepository.contentExpiresAt;
+    if (now >= last && now - last < retry && (last >= end || now < end)) {
       return current;
     }
     HomeContextRepository.lastContentAttempt = now;
@@ -236,12 +240,14 @@ export class HomeContextRepository {
   }
 
   private static async fetchContent(current: HomePhraseBatch | undefined): Promise<HomePhraseBatch | undefined> {
-    const raw = await HomeContextRepository.httpGet('/content/v1?view=period');
+    const raw = await HomeContextRepository.httpGet('/content/v1?view=channel');
     const incoming = HomeContextRules.batch(raw, Date.now());
-    if (incoming && (!current || Date.parse(incoming.generatedAt) > Date.parse(current.generatedAt) ||
+    if (incoming && (!current || incoming.card?.policyRevision !== current.card?.policyRevision ||
+      Date.parse(incoming.generatedAt) > Date.parse(current.generatedAt) ||
       (incoming.generatedAt === current.generatedAt && (incoming.englishTypography !== current.englishTypography ||
-        incoming.rotation?.revision !== current.rotation?.revision)))) {
+        incoming.rotation?.revision !== current.rotation?.revision || incoming.card?.revision !== current.card?.revision)))) {
       HomeContextRepository.batch = incoming;
+      HomeContextRepository.contentExpiresAt = Date.parse(incoming.expiresAt);
       await HomeContextRepository.put('public_batch', raw);
       return incoming;
     }
