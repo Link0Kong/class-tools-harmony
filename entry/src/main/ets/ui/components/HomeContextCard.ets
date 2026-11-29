@@ -79,13 +79,29 @@ export struct HomeContextCard {
     const context = new HomePhraseContext(this.now, this.region.id, undefined, new HomeCourseContext());
     const fallback = HomeAppearance.read(JSON.stringify(this.appearance));
     fallback.english = false;
-    return HomeContextRules.pick(HOME_LOCAL_PHRASES, context, fallback, this.history, this.now, this.seed(context));
+    fallback.onlineContent = false;
+    return HomeContextRules.pick(this.validBatch()?.rotation?.entries ?? HOME_LOCAL_PHRASES, context, fallback,
+      this.history, this.now, this.seed(context));
+  }
+
+  private validBatch(): HomePhraseBatch | undefined {
+    return this.appearance.onlineContent && this.batch && Date.parse(this.batch.expiresAt) > this.now
+      ? this.batch : undefined;
+  }
+
+  private keep(current: HomeReading, context: HomePhraseContext): boolean {
+    const rotation = this.validBatch()?.rotation;
+    if (rotation || !HomeContextRules.online(current.phrase)) {
+      const phrase = (rotation?.entries ?? HOME_LOCAL_PHRASES).find((entry: HomePhrase) => entry.id === current.phrase.id);
+      if (!phrase || JSON.stringify(phrase) !== JSON.stringify(current.phrase)) return false;
+    }
+    return HomeContextRules.keep(current, context, this.appearance, this.now);
   }
 
   private visiblePhrase(): HomePhrase | undefined {
     if (!this.appearance.funContent) return undefined;
     const current = this.reading;
-    return current && HomeContextRules.keep(current, this.context(), this.appearance, this.now)
+    return current && this.keep(current, this.context())
       ? current.phrase : this.fallback();
   }
 
@@ -95,15 +111,14 @@ export struct HomeContextCard {
     if (this.appearance.onlineContent && !this.contentReady) return;
     const context = this.context();
     const current = this.reading;
-    if (current && current.openedAt === this.openedAt && HomeContextRules.keep(current, context, this.appearance, this.now)) {
+    if (current && current.openedAt === this.openedAt && this.keep(current, context)) {
       this.recordSoon();
       return;
     }
     if (current && this.course.status === '正在读取课表' &&
       ['UPCOMING', 'ONGOING', 'BREAK', 'NO_CLASS', 'ENDED'].indexOf(current.phrase.topic) >= 0) return;
-    const batch = this.batch;
-    const available = batch && Date.parse(batch.expiresAt) > this.now
-      ? HOME_LOCAL_PHRASES.concat(batch.entries) : HOME_LOCAL_PHRASES;
+    const batch = this.validBatch();
+    const available = batch?.rotation?.entries ?? (batch ? HOME_LOCAL_PHRASES.concat(batch.entries) : HOME_LOCAL_PHRASES);
     const next = HomeContextRules.pick(available, context, this.appearance, this.history, this.now,
       this.seed(context), current?.phrase.id ?? this.lastSeen());
     if (!next) return;

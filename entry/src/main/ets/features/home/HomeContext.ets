@@ -65,6 +65,12 @@ export interface HomePhraseBatch {
   expiresAt: string;
   entries: HomePhrase[];
   englishTypography?: string;
+  rotation?: HomePhraseRotation;
+}
+
+export interface HomePhraseRotation {
+  revision: string;
+  entries: HomePhrase[];
 }
 
 export interface HomeWeather {
@@ -166,7 +172,7 @@ export class HomeContextRules {
       const start = Date.parse(value.generatedAt);
       const end = Date.parse(value.expiresAt);
       if (!(start <= now && now < end && end - start <= CONTENT_LIFETIME) ||
-        !Array.isArray(value.entries) || value.entries.length < 1 || value.entries.length > 12) return undefined;
+        !Array.isArray(value.entries) || value.entries.length > 12) return undefined;
       const ids = new Set<string>();
       for (const entry of value.entries) {
         if (!entry || !HomeContextRules.online(entry) || !/^ai-[a-f0-9]{24}$/.test(entry.id) ||
@@ -177,10 +183,33 @@ export class HomeContextRules {
           !HomeContextRules.validSource(entry.sourceUrl) || ids.has(entry.id)) return undefined;
         ids.add(entry.id);
       }
-      return value;
+      if (!HomeContextRules.validRotation(value.rotation)) value.rotation = undefined;
+      return value.entries.length || value.rotation ? value : undefined;
     } catch (_) {
       return undefined;
     }
+  }
+
+  private static validRotation(rotation: HomePhraseRotation | undefined): boolean {
+    if (!rotation || !/^[a-f0-9]{64}$/.test(rotation.revision) ||
+      !Array.isArray(rotation.entries) || rotation.entries.length > 96) return false;
+    const ids = new Set<string>();
+    for (const entry of rotation.entries) {
+      if (!entry || !/^(?:local-[a-z0-9_-]+|(?:ai|manual)-[a-f0-9]{24})$/.test(entry.id) || ids.has(entry.id) ||
+        !HomeContextRules.singleLine(entry.text) || ['SIMPLE', 'GENTLE', 'PLAYFUL'].indexOf(entry.tone) < 0 ||
+        (['MORNING', 'DAY', 'DUSK', 'NIGHT', 'ENGLISH', 'GENERAL'].indexOf(entry.topic) < 0 &&
+          WEATHER_TOPICS.indexOf(entry.topic) < 0 && COURSE_TOPICS.indexOf(entry.topic) < 0 &&
+          !HomeContextRules.online(entry)) ||
+        (entry.topic === 'ENGLISH' && !HomeContextRules.singleLine(entry.translation)) ||
+        (HomeContextRules.online(entry) && (typeof entry.sourceTitle !== 'string' || !entry.sourceTitle.trim() ||
+          !HomeContextRules.validSource(entry.sourceUrl)))) return false;
+      ids.add(entry.id);
+    }
+    return true;
+  }
+
+  private static singleLine(value: string | undefined): boolean {
+    return typeof value === 'string' && !!value.trim() && value.length <= 120 && !/[\x00-\x1f\x7f-\x9f]/.test(value);
   }
 
   static validWeather(value: HomeWeather | undefined, regionId: string, now: number): boolean {

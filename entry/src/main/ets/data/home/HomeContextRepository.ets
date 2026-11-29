@@ -218,7 +218,8 @@ export class HomeContextRepository {
     const raw = await HomeContextRepository.httpGet('/content/v1');
     const incoming = HomeContextRules.batch(raw, Date.now());
     if (incoming && (!current || Date.parse(incoming.generatedAt) > Date.parse(current.generatedAt) ||
-      (incoming.generatedAt === current.generatedAt && incoming.englishTypography !== current.englishTypography))) {
+      (incoming.generatedAt === current.generatedAt && (incoming.englishTypography !== current.englishTypography ||
+        incoming.rotation?.revision !== current.rotation?.revision)))) {
       HomeContextRepository.batch = incoming;
       await HomeContextRepository.put('public_batch', raw);
       return incoming;
