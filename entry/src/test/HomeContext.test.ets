@@ -112,6 +112,7 @@ export default function homeContextTest(): void {
           show: { phrase: true, date: true, greeting: true, weather: true, atmosphere: true },
           items: [
             { id: 'card-0123456789abcdefabcdef01', group: 'ENGLISH_SENTENCE', weight: 1, text: 'Rain in Minhou.', size: 'large' },
+            { id: 'card-0123456789abcdefabcdef04', group: 'ENGLISH_QUOTE', weight: 1, text: 'A verified excerpt.', size: 'large' },
             { id: 'card-0123456789abcdefabcdef02', group: 'FUN', weight: 1, text: '雨点落在窗边。', size: 'large' },
             { id: 'card-0123456789abcdefabcdef03', group: 'POETRY', weight: 1, text: '晨雨悄落闽侯。', size: 'large' }
           ]
@@ -124,7 +125,7 @@ export default function homeContextTest(): void {
       history.set(previous?.id ?? '', now);
       const next = HomeContextRules.pickCard(sample.card, false, history, now, '', 0);
       expect(next?.id !== previous?.id).assertTrue();
-      expect(next?.group !== 'ENGLISH_SENTENCE').assertTrue();
+      expect(next?.group !== 'ENGLISH_SENTENCE' && next?.group !== 'ENGLISH_QUOTE').assertTrue();
       sample.card.source = 'minhou-server-v1';
       expect(HomeContextRules.batch(JSON.stringify(sample), now) === undefined).assertTrue();
       sample.card.items = [];

@@ -221,7 +221,7 @@ export class HomeContextRules {
   static pickCard(card: HomeCardChannel, english: boolean, history: Map<string, number>, now: number,
     last: string, seed: number): HomeCardItem | undefined {
     if (!card.show.phrase) return undefined;
-    const eligible = card.items.filter((item: HomeCardItem) => english || item.group !== 'ENGLISH_SENTENCE');
+    const eligible = card.items.filter((item: HomeCardItem) => english || (item.group !== 'ENGLISH_SENTENCE' && item.group !== 'ENGLISH_QUOTE'));
     let pool = eligible.filter((item: HomeCardItem) => item.id !== last);
     if (!pool.length) pool = eligible;
     if (!pool.length) return undefined;
