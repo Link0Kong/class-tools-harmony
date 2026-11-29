@@ -49,10 +49,8 @@ export struct HomeContextCard {
     this.lastRecorded = '';
     this.clearFeedback();
     const history = await HomeContextRepository.readHistory(sid, this.now);
-    const reading = await HomeContextRepository.reading(sid);
     if (revision !== this.revision || sid !== this.account) return;
     this.history = history;
-    this.reading = reading;
     this.ready = true;
     this.update();
   }
@@ -72,11 +70,11 @@ export struct HomeContextCard {
 
   private seed(context: HomePhraseContext): number {
     const date = new Date(this.now);
-    return date.getDate() * 31 + date.getMonth() + context.time.length * 13 + this.account.length;
+    return date.getDate() * 31 + context.period + this.account.length;
   }
 
   private fallback(): HomePhrase | undefined {
-    const context = new HomePhraseContext(this.now, this.region.id, undefined, new HomeCourseContext());
+    const context = this.context();
     const fallback = HomeAppearance.read(JSON.stringify(this.appearance));
     fallback.english = false;
     fallback.onlineContent = false;
@@ -111,11 +109,12 @@ export struct HomeContextCard {
     if (this.appearance.onlineContent && !this.contentReady) return;
     const context = this.context();
     const current = this.reading;
-    if (current && current.openedAt === this.openedAt && this.keep(current, context)) {
+    if (current && current.period !== context.period) this.reading = undefined;
+    if (current && current.openedAt === this.openedAt && current.course === context.course.topic && this.keep(current, context)) {
       this.recordSoon();
       return;
     }
-    if (current && this.course.status === '正在读取课表' &&
+    if (current && current.period === context.period && this.course.status === '正在读取课表' &&
       ['UPCOMING', 'ONGOING', 'BREAK', 'NO_CLASS', 'ENDED'].indexOf(current.phrase.topic) >= 0) return;
     const batch = this.validBatch();
     const available = batch?.rotation?.entries ?? (batch ? HOME_LOCAL_PHRASES.concat(batch.entries) : HOME_LOCAL_PHRASES);
@@ -142,7 +141,7 @@ export struct HomeContextCard {
   private recordSoon(): void {
     const id = this.reading?.phrase.id;
     const openedAt = this.openedAt;
-    const record = openedAt + '/' + id;
+    const record = this.context().period + '/' + openedAt + '/' + id;
     if (!this.shown || !this.active || !id || this.lastRecorded === record) return;
     const revision = this.revision;
     setTimeout(() => {
@@ -152,7 +151,7 @@ export struct HomeContextCard {
         current.phrase.id !== id || this.visiblePhrase()?.id !== id) return;
       this.lastRecorded = record;
       this.history.set(id, this.now);
-      HomeContextRepository.remember(this.account, current, this.history);
+      HomeContextRepository.remember(this.account, this.history);
     }, 32);
   }
 
@@ -210,6 +209,10 @@ export struct HomeContextCard {
               Text(this.visiblePhrase()?.translation ?? '').fontSize(Tokens.F_CAPTION)
                 .fontColor(Tokens.TEXT_SECONDARY).width('100%').id('home_context_translation')
             }
+            if (HomeContextRules.credit(this.visiblePhrase())) {
+              this.sourceCredit(HomeContextRules.credit(this.visiblePhrase()),
+                HomeContextRules.creditUrl(this.visiblePhrase()?.sourceUrl))
+            }
           }
         }.layoutWeight(1).alignItems(HorizontalAlign.Start)
         if (this.scene() !== HomeAtmosphere.None) {
@@ -232,6 +235,18 @@ export struct HomeContextCard {
     }
     .width('100%').alignItems(HorizontalAlign.Start).padding(Tokens.CARD_PADDING)
     .backgroundColor(Tokens.CARD_STRONG).borderRadius(Tokens.RADIUS_CARD).border({ width: 1, color: Tokens.CARD_EDGE })
+  }
+
+  @Builder
+  private sourceCredit(label: string, url: string) {
+    Text() {
+      if (url) {
+        Span(label).decoration({ type: TextDecorationType.Underline })
+          .onClick(() => { AppGlobal.context?.openLink(url).catch(() => {}); })
+      } else {
+        Span(label)
+      }
+    }.fontSize(Tokens.F_CAPTION).fontColor(Tokens.TEXT_SECONDARY).width('100%').id('home_context_source')
   }
 }
 

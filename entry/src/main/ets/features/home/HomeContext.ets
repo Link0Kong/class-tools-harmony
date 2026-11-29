@@ -2,6 +2,8 @@ import { SessionInfo, SessionState, TodayState, TtPeriods, TtPlan } from '../../
 import { TimetableFocus } from '../../data/timetable/TimetableFocus';
 
 export const HOME_WEATHER_INTERVAL: number = 15 * 60 * 1000;
+export const HOME_CONTENT_PERIOD: number = 30 * 60 * 1000;
+const PHRASE_KINDS: string[] = ['ENGLISH_SENTENCE', 'ENGLISH_QUOTE', 'POETRY', 'FUN', 'INTERACTION', 'NEWS'];
 const WEATHER_FRESHNESS: number = 45 * 60 * 1000;
 const CONTENT_LIFETIME: number = 72 * 60 * 60 * 1000;
 const RECENT_WINDOW: number = 7 * 24 * 60 * 60 * 1000;
@@ -58,6 +60,9 @@ export interface HomePhrase {
   translation?: string;
   sourceTitle?: string;
   sourceUrl?: string;
+  kind?: string;
+  contexts?: string[];
+  generated?: boolean;
 }
 
 export interface HomePhraseBatch {
@@ -118,6 +123,9 @@ export class HomePhraseContext {
   regionId: string;
   importantWeather: boolean;
   course: HomeCourseContext;
+  period: number;
+  solar: string;
+  classDay: boolean;
 
   constructor(now: number, regionId: string, weather: HomeWeather | undefined, course: HomeCourseContext) {
     const date = new Date(now);
@@ -129,6 +137,9 @@ export class HomePhraseContext {
     this.regionId = regionId;
     this.importantWeather = weather !== undefined && SEVERE.indexOf(weather.conditionCode) >= 0;
     this.course = course;
+    this.period = Math.floor(now / HOME_CONTENT_PERIOD);
+    this.solar = weather && !this.importantWeather ? HomeContextRules.solarAt(weather, now) : '';
+    this.classDay = !course.cached && !course.topic && course.next?.dayOffset === 0;
   }
 }
 
@@ -142,6 +153,9 @@ export class HomeReading {
   occurrence: number;
   expiresAt: number;
   openedAt: number;
+  period: number;
+  solar: string;
+  classDay: boolean;
 
   constructor(phrase: HomePhrase, context: HomePhraseContext, expiresAt: number, openedAt: number = 0) {
     this.phrase = phrase;
@@ -153,6 +167,9 @@ export class HomeReading {
     this.occurrence = context.course.occurrence;
     this.expiresAt = expiresAt;
     this.openedAt = openedAt;
+    this.period = context.period;
+    this.solar = context.solar;
+    this.classDay = context.classDay;
   }
 }
 
@@ -164,6 +181,16 @@ export class HomeContextRules {
   static validSource(value: string | undefined): boolean {
     return typeof value === 'string' && value.length <= 1024 &&
       /^https:\/\/(?:[a-z0-9-]+\.)*(?:cas\.cn|nlc\.cn)(?::443)?\/[^\s\\]+$|^https:\/\/lsc\.cornell\.edu(?::443)?\/[^\s\\]+$/.test(value);
+  }
+
+  static credit(phrase: HomePhrase | undefined): string {
+    if (!phrase || phrase.generated) return '';
+    return phrase.sourceTitle ?? (phrase.id.startsWith('local-') ? '班级工具站' : '');
+  }
+
+  static creditUrl(value: string | undefined): string {
+    return typeof value === 'string' && value.length <= 1024 &&
+      /^https:\/\/[a-z0-9.-]+(?::443)?\/[^\s\\]*$/i.test(value) ? value : '';
   }
 
   static batch(raw: string, now: number): HomePhraseBatch | undefined {
@@ -192,15 +219,19 @@ export class HomeContextRules {
 
   private static validRotation(rotation: HomePhraseRotation | undefined): boolean {
     if (!rotation || !/^[a-f0-9]{64}$/.test(rotation.revision) ||
-      !Array.isArray(rotation.entries) || rotation.entries.length > 96) return false;
+      !Array.isArray(rotation.entries) || rotation.entries.length > 112) return false;
     const ids = new Set<string>();
     for (const entry of rotation.entries) {
-      if (!entry || !/^(?:local-[a-z0-9_-]+|(?:ai|manual)-[a-f0-9]{24})$/.test(entry.id) || ids.has(entry.id) ||
+      if (!entry || !/^(?:local-[a-z0-9_-]+|(?:ai|manual|news)-[a-f0-9]{24})$/.test(entry.id) || ids.has(entry.id) ||
         !HomeContextRules.singleLine(entry.text) || ['SIMPLE', 'GENTLE', 'PLAYFUL'].indexOf(entry.tone) < 0 ||
         (['MORNING', 'DAY', 'DUSK', 'NIGHT', 'ENGLISH', 'GENERAL'].indexOf(entry.topic) < 0 &&
           WEATHER_TOPICS.indexOf(entry.topic) < 0 && COURSE_TOPICS.indexOf(entry.topic) < 0 &&
           !HomeContextRules.online(entry)) ||
         (entry.topic === 'ENGLISH' && !HomeContextRules.singleLine(entry.translation)) ||
+        (entry.kind !== undefined && PHRASE_KINDS.indexOf(entry.kind) < 0) ||
+        (entry.contexts !== undefined && (!Array.isArray(entry.contexts) ||
+          entry.contexts.some((scene: string) => ['SUNRISE', 'SUNSET', 'CLASS_DAY'].indexOf(scene) < 0))) ||
+        (['ENGLISH_QUOTE', 'POETRY', 'NEWS'].indexOf(entry.kind ?? '') >= 0 && !entry.sourceTitle?.trim()) ||
         (HomeContextRules.online(entry) && (typeof entry.sourceTitle !== 'string' || !entry.sourceTitle.trim() ||
           !HomeContextRules.validSource(entry.sourceUrl)))) return false;
       ids.add(entry.id);
@@ -239,6 +270,13 @@ export class HomeContextRules {
     if (!(rise < set) || Math.floor((rise + CHINA_OFFSET) / DAY) !== day ||
       Math.floor((set + CHINA_OFFSET) / DAY) !== day) return '';
     return now >= rise && now < set ? 'CLEAR_DAY' : 'CLEAR_NIGHT';
+  }
+
+  static solarAt(weather: HomeWeather, now: number): string {
+    if (!HomeContextRules.daylightTopic(weather, now)) return '';
+    if (Math.abs(now - Date.parse(weather.sunrise ?? '')) < HOME_CONTENT_PERIOD) return 'SUNRISE';
+    if (Math.abs(now - Date.parse(weather.sunset ?? '')) < HOME_CONTENT_PERIOD) return 'SUNSET';
+    return '';
   }
 
   static atmosphere(weather: HomeWeather | undefined, context: HomePhraseContext, now: number): HomeAtmosphere {
@@ -310,7 +348,11 @@ export class HomeContextRules {
   }
 
   private static allows(phrase: HomePhrase, context: HomePhraseContext, prefs: HomeAppearance): boolean {
-    if (!prefs.funContent || phrase.tone !== prefs.tone) return false;
+    if (!prefs.funContent || (phrase.tone !== prefs.tone &&
+      ['POETRY', 'ENGLISH_QUOTE', 'NEWS'].indexOf(phrase.kind ?? '') < 0)) return false;
+    if (phrase.contexts?.length && (context.importantWeather || (phrase.contexts.indexOf(context.solar) < 0 &&
+      !(context.classDay && phrase.contexts.indexOf('CLASS_DAY') >= 0)))) return false;
+    if (phrase.kind === 'NEWS') return prefs.onlineContent && !context.course.urgent && !context.importantWeather;
     if (phrase.topic === 'ENGLISH') return prefs.english && !context.course.urgent && !context.importantWeather;
     if (HomeContextRules.online(phrase)) return prefs.onlineContent && !context.course.urgent && !context.importantWeather;
     if (WEATHER_TOPICS.indexOf(phrase.topic) >= 0) return !context.importantWeather && phrase.topic === context.weather;
@@ -324,7 +366,8 @@ export class HomeContextRules {
     if (HomeContextRules.online(phrase) && !(reading.expiresAt > now && HomeContextRules.validSource(phrase.sourceUrl))) return false;
     if (WEATHER_TOPICS.indexOf(phrase.topic) >= 0 && reading.regionId !== context.regionId) return false;
     if (COURSE_TOPICS.indexOf(phrase.topic) >= 0 && reading.occurrence !== context.course.occurrence) return false;
-    return reading.day === context.day && reading.time === context.time &&
+    return reading.period === context.period && reading.solar === context.solar && reading.classDay === context.classDay &&
+      reading.day === context.day && reading.time === context.time &&
       (!context.course.urgent || (reading.course === context.course.topic && reading.occurrence === context.course.occurrence)) &&
       (WEATHER_CHANGES.indexOf(context.weather) < 0 || (reading.weather === context.weather && reading.regionId === context.regionId));
   }
@@ -336,8 +379,19 @@ export class HomeContextRules {
     let candidates = alternatives.length > 0 ? alternatives : eligible;
     const priority = context.course.urgent ? context.course.topic
       : !manual && WEATHER_CHANGES.indexOf(context.weather) >= 0 ? context.weather : '';
-    const prioritized = candidates.filter((phrase: HomePhrase) => phrase.topic === priority);
+    const prioritized = candidates.filter((phrase: HomePhrase) => priority ? phrase.topic === priority
+      : (phrase.contexts?.indexOf(context.solar) ?? -1) >= 0);
+    const byKind = candidates.some((phrase: HomePhrase) => phrase.kind !== undefined);
     if (prioritized.length > 0) candidates = prioritized;
+    else if (byKind) {
+      const kind = PHRASE_KINDS[context.period % PHRASE_KINDS.length];
+      const matching = candidates.filter((phrase: HomePhrase) => phrase.kind === kind);
+      if (matching.length) candidates = matching;
+      const contextual = candidates.filter((phrase: HomePhrase) =>
+        phrase.topic === context.course.topic || phrase.topic === context.weather || phrase.topic === context.time ||
+        (context.classDay && (phrase.contexts?.indexOf('CLASS_DAY') ?? -1) >= 0));
+      if (contextual.length) candidates = contextual;
+    }
     if (!candidates.length) return undefined;
     const stamp = (phrase: HomePhrase): number => {
       const time = seen.get(phrase.id) ?? 0;
@@ -347,8 +401,10 @@ export class HomeContextRules {
     if (unseen.length) candidates = unseen;
     const english = candidates.filter((phrase: HomePhrase) => phrase.topic === 'ENGLISH');
     const other = candidates.filter((phrase: HomePhrase) => phrase.topic !== 'ENGLISH');
-    if (seed % 4 === 0 && english.length) candidates = english;
-    else if (other.length) candidates = other;
+    if (!byKind) {
+      if (seed % 4 === 0 && english.length) candidates = english;
+      else if (other.length) candidates = other;
+    }
     if (!unseen.length) {
       const oldest = Math.min(...candidates.map((phrase: HomePhrase) => stamp(phrase)));
       candidates = candidates.filter((phrase: HomePhrase) => stamp(phrase) === oldest);

@@ -2,13 +2,13 @@ import { preferences } from '@kit.ArkData';
 import { util } from '@kit.ArkTS';
 import { http } from '@kit.NetworkKit';
 import { AppGlobal } from '../../app/AppGlobal';
-import { HOME_DEFAULT_REGION, HOME_WEATHER_INTERVAL, HomeAppearance, HomeContextRules, HomePhraseBatch,
-  HomeReading, HomeRegion, HomeWeather } from '../../features/home/HomeContext';
+import { HOME_CONTENT_PERIOD, HOME_DEFAULT_REGION, HOME_WEATHER_INTERVAL, HomeAppearance, HomeContextRules, HomePhraseBatch,
+  HomeRegion, HomeWeather } from '../../features/home/HomeContext';
 
 const ENDPOINT: string = 'https://tool.furina.fun/home-context';
 const PREF_NAME: string = 'ct_home_context_v1';
 const MAX_BODY: number = 64 * 1024;
-const CONTENT_RETRY: number = 15 * 60 * 1000;
+const CONTENT_RETRY: number = 2 * 60 * 1000;
 const HISTORY_LIMIT: number = 96;
 const HISTORY_AGE: number = 7 * 24 * 60 * 60 * 1000;
 
@@ -23,7 +23,6 @@ interface SeenEntry {
 }
 
 interface ReadingRecord {
-  reading: HomeReading;
   seen: SeenEntry[];
 }
 
@@ -37,6 +36,7 @@ export class HomeContextRepository {
   private static loadedBatch: boolean = false;
   private static appearance = new Map<string, HomeAppearance>();
   private static writes: Promise<void> = Promise.resolve();
+  private static historyMigration?: Promise<void>;
 
   static regions(): HomeRegion[] {
     if (HomeContextRepository.regionsCache) return HomeContextRepository.regionsCache;
@@ -115,6 +115,7 @@ export class HomeContextRepository {
     const history = new Map<string, number>();
     if (!sid.length) return history;
     try {
+      await HomeContextRepository.migrateHistory();
       const raw = await HomeContextRepository.get('reading_' + sid);
       const record = JSON.parse(raw) as ReadingRecord;
       for (const item of record.seen) {
@@ -126,26 +127,39 @@ export class HomeContextRepository {
     return history;
   }
 
-  static async remember(sid: string, reading: HomeReading, history: Map<string, number>): Promise<void> {
+  private static migrateHistory(): Promise<void> {
+    if (!HomeContextRepository.historyMigration) {
+      const next = HomeContextRepository.writes.then(async () => {
+        const store = await HomeContextRepository.store();
+        if (!store || await store.get('history_ids_only', false) === true) return;
+        const keys = Object.keys(await store.getAll());
+        for (const key of keys) {
+          if (!key.startsWith('reading_')) continue;
+          try {
+            const raw = await store.get(key, '') as string;
+            const previous = JSON.parse(raw) as ReadingRecord;
+            const ids: ReadingRecord = { seen: previous.seen ?? [] };
+            await store.put(key, JSON.stringify(ids));
+          } catch (_) { await store.delete(key); }
+        }
+        await store.put('history_ids_only', true);
+        await store.flush();
+      }).catch(() => { HomeContextRepository.historyMigration = undefined; });
+      HomeContextRepository.writes = next;
+      HomeContextRepository.historyMigration = next;
+    }
+    return HomeContextRepository.historyMigration;
+  }
+
+  static async remember(sid: string, history: Map<string, number>): Promise<void> {
     if (!sid.length) return;
     const entries: SeenEntry[] = [];
     history.forEach((time: number, id: string) => {
       entries.push({ id: id, time: time });
     });
     entries.sort((first: SeenEntry, second: SeenEntry) => first.time - second.time);
-    const record: ReadingRecord = { reading: reading, seen: entries.slice(-HISTORY_LIMIT) };
+    const record: ReadingRecord = { seen: entries.slice(-HISTORY_LIMIT) };
     await HomeContextRepository.put('reading_' + sid, JSON.stringify(record));
-  }
-
-  static async reading(sid: string): Promise<HomeReading | undefined> {
-    if (!sid.length) return undefined;
-    try {
-      const record = JSON.parse(await HomeContextRepository.get('reading_' + sid)) as ReadingRecord;
-      const value = record.reading;
-      if (value && value.phrase && typeof value.phrase.id === 'string' &&
-        typeof value.phrase.text === 'string' && typeof value.day === 'string') return value;
-    } catch (_) {}
-    return undefined;
   }
 
   static cachedWeather(regionId: string, now: number): HomeWeather | undefined {
@@ -191,17 +205,24 @@ export class HomeContextRepository {
       if (!HomeContextRepository.loadedBatch) {
         HomeContextRepository.batch = HomeContextRules.batch(raw, now);
         HomeContextRepository.loadedBatch = true;
+        if (raw && !HomeContextRepository.batch) await HomeContextRepository.put('public_batch', '');
       }
     }
     const current = HomeContextRepository.batch;
-    return current && Date.parse(current.generatedAt) <= now && Date.parse(current.expiresAt) > now ? current : undefined;
+    if (current && Date.parse(current.generatedAt) <= now && Date.parse(current.expiresAt) > now) return current;
+    if (current) {
+      HomeContextRepository.batch = undefined;
+      await HomeContextRepository.put('public_batch', '');
+    }
+    return undefined;
   }
 
   static async content(now: number): Promise<HomePhraseBatch | undefined> {
     const current = await HomeContextRepository.cachedContent(now);
     const pending = HomeContextRepository.contentRequest;
     if (pending) return await pending;
-    if (now >= HomeContextRepository.lastContentAttempt && now - HomeContextRepository.lastContentAttempt < CONTENT_RETRY) {
+    if (Math.floor(now / HOME_CONTENT_PERIOD) === Math.floor(HomeContextRepository.lastContentAttempt / HOME_CONTENT_PERIOD) &&
+      now >= HomeContextRepository.lastContentAttempt && now - HomeContextRepository.lastContentAttempt < CONTENT_RETRY) {
       return current;
     }
     HomeContextRepository.lastContentAttempt = now;
@@ -215,7 +236,7 @@ export class HomeContextRepository {
   }
 
   private static async fetchContent(current: HomePhraseBatch | undefined): Promise<HomePhraseBatch | undefined> {
-    const raw = await HomeContextRepository.httpGet('/content/v1');
+    const raw = await HomeContextRepository.httpGet('/content/v1?view=period');
     const incoming = HomeContextRules.batch(raw, Date.now());
     if (incoming && (!current || Date.parse(incoming.generatedAt) > Date.parse(current.generatedAt) ||
       (incoming.generatedAt === current.generatedAt && (incoming.englishTypography !== current.englishTypography ||
