@@ -75,6 +75,11 @@ export interface HomePhraseBatch {
   card?: HomeCardChannel;
 }
 
+export interface HomePhraseRefresh {
+  sequence: number;
+  batch?: HomePhraseBatch;
+}
+
 export interface HomeCardSections {
   phrase: boolean;
   date: boolean;

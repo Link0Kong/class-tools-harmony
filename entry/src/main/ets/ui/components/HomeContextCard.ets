@@ -1,8 +1,8 @@
 import { AppGlobal } from '../../app/AppGlobal';
 import { HomeContextRepository } from '../../data/home/HomeContextRepository';
 import { HomeDigest } from '../../features/home/HomeDigest';
-import { HOME_DEFAULT_REGION, HomeAppearance, HomeAtmosphere, HomeCardChannel, HomeCardItem, HomeContextRules, HomeCourseContext, HomePhrase,
-  HomePhraseBatch, HomePhraseContext, HomeReading, HomeRegion, HomeWeather } from '../../features/home/HomeContext';
+import { HOME_DEFAULT_REGION, HomeAppearance, HomeAtmosphere, HomeCardChannel, HomeContextRules, HomeCourseContext, HomePhrase,
+  HomePhraseRefresh, HomePhraseContext, HomeReading, HomeRegion, HomeWeather } from '../../features/home/HomeContext';
 import { HOME_LOCAL_PHRASES } from '../../features/home/HomePhrases';
 import { HomeAtmosphereIcon, homeAtmosphereFeedback } from './HomeAtmosphereIcon';
 import { Tokens } from '../theme/Tokens';
@@ -12,14 +12,11 @@ export struct HomeContextCard {
   @Prop @Watch('changeAccount') account: string = '';
   @Prop name: string = '';
   @Prop @Watch('update') now: number = Date.now();
-  @Prop @Watch('update') openedAt: number = 0;
-  @Prop @Watch('update') refresh: number = 0;
   @Prop @Watch('update') appearance: HomeAppearance = new HomeAppearance();
   @Prop @Watch('update') region: HomeRegion = HOME_DEFAULT_REGION;
   @Prop @Watch('update') weather: HomeWeather | undefined = undefined;
   @Prop @Watch('update') course: HomeCourseContext = new HomeCourseContext();
-  @Prop @Watch('update') batch: HomePhraseBatch | undefined = undefined;
-  @Prop @Watch('update') contentReady: boolean = true;
+  @Prop @Watch('update') snapshot: HomePhraseRefresh | undefined = undefined;
   @Prop @Watch('update') active: boolean = true;
 
   @State private reading: HomeReading | undefined = undefined;
@@ -28,6 +25,7 @@ export struct HomeContextCard {
   private shown: boolean = false;
   private lastRecorded: string = '';
   private lastPicked: string = '';
+  private selectedRefresh: number = -1;
   private revision: number = 0;
   private ready: boolean = false;
   private feedbackTimer: number = -1;
@@ -50,6 +48,7 @@ export struct HomeContextCard {
     this.history = new Map();
     this.lastRecorded = '';
     this.lastPicked = '';
+    this.selectedRefresh = -1;
     this.clearFeedback();
     const history = await HomeContextRepository.readHistory(sid, this.now);
     if (revision !== this.revision || sid !== this.account) return;
@@ -72,89 +71,42 @@ export struct HomeContextCard {
   }
 
   private seed(context: HomePhraseContext): number {
-    let seed = this.refresh + Math.floor(this.openedAt % 2147483647) + context.period;
+    let seed = (this.snapshot?.sequence ?? 0) + context.period;
     for (let i = 0; i < this.account.length; i++) seed = Math.imul(31, seed) + this.account.charCodeAt(i);
     return seed;
   }
 
-  private fallback(): HomePhrase | undefined {
-    const context = this.context();
-    const fallback = HomeAppearance.read(JSON.stringify(this.appearance));
-    fallback.english = false;
-    fallback.onlineContent = false;
-    return HomeContextRules.pick(this.validBatch()?.rotation?.entries ?? HOME_LOCAL_PHRASES, context, fallback,
-      this.history, this.now, this.seed(context));
-  }
-
-  private validBatch(): HomePhraseBatch | undefined {
-    return this.appearance.onlineContent && this.batch && Date.parse(this.batch.expiresAt) > this.now
-      ? this.batch : undefined;
-  }
-
   private channel(): HomeCardChannel | undefined {
-    return this.validBatch()?.card;
-  }
-
-  private keep(current: HomeReading, context: HomePhraseContext): boolean {
-    const card = this.channel();
-    if (card) {
-      const facts = HomeContextRules.cardFacts(context, this.appearance);
-      return card.show.phrase && current.channelRevision === card.revision &&
-        current.time === context.time && current.weather === context.weather && current.solar === context.solar &&
-        current.classDay === context.classDay && current.course === context.course.topic &&
-        (!context.course.urgent || current.occurrence === context.course.occurrence) &&
-        card.items.some((item: HomeCardItem) => item.id === current.phrase.id && HomeContextRules.cardAllows(item, facts));
-    }
-    const rotation = this.validBatch()?.rotation;
-    if (rotation || !HomeContextRules.online(current.phrase)) {
-      const phrase = (rotation?.entries ?? HOME_LOCAL_PHRASES).find((entry: HomePhrase) => entry.id === current.phrase.id);
-      if (!phrase || JSON.stringify(phrase) !== JSON.stringify(current.phrase)) return false;
-    }
-    return HomeContextRules.keep(current, context, this.appearance, this.now);
+    return this.snapshot?.batch?.card;
   }
 
   private visiblePhrase(): HomePhrase | undefined {
-    const card = this.channel();
-    if (!this.appearance.funContent || card?.show.phrase === false) return undefined;
-    const current = this.reading;
-    return current && this.keep(current, this.context())
-      ? current.phrase : card ? undefined : this.fallback();
+    return this.appearance.funContent && this.channel()?.show.phrase !== false ? this.reading?.phrase : undefined;
   }
 
   private update(): void {
     if (!this.active || this.response !== this.scene()) this.clearFeedback();
-    if (!this.active || !this.ready || !this.appearance.funContent) return;
-    if (this.appearance.onlineContent && !this.contentReady) return;
+    const snapshot = this.snapshot;
+    if (!this.active || !this.ready || !snapshot || this.selectedRefresh === snapshot.sequence) return;
+    this.selectedRefresh = snapshot.sequence;
     const context = this.context();
-    const current = this.reading;
+    const batch = snapshot.batch;
     const card = this.channel();
-    if (current && (card ? current.channelRevision !== card.revision : current.period !== context.period || current.channelRevision)) {
-      this.reading = undefined;
+    const previous = this.lastPicked || this.lastSeen();
+    let phrase: HomePhrase | undefined;
+    if (this.appearance.funContent) {
+      if (card) {
+        const next = HomeContextRules.pickCard(card, HomeContextRules.cardFacts(context, this.appearance),
+          this.history, this.now, previous, this.seed(context));
+        if (next) phrase = HomeContextRules.cardPhrase(next);
+      } else {
+        const available = batch?.rotation?.entries ?? HOME_LOCAL_PHRASES.concat(batch?.entries ?? []);
+        phrase = HomeContextRules.pick(available, context, this.appearance, this.history, this.now,
+          this.seed(context), previous);
+      }
     }
-    if (current && current.openedAt === this.openedAt && current.refresh === this.refresh &&
-      current.course === context.course.topic && this.keep(current, context)) {
-      this.recordSoon();
-      return;
-    }
-    if (card) {
-      const next = HomeContextRules.pickCard(card, HomeContextRules.cardFacts(context, this.appearance),
-        this.history, this.now, this.lastPicked || this.lastSeen(), this.seed(context));
-      this.reading = next ? new HomeReading(HomeContextRules.cardPhrase(next), context, 0, this.openedAt,
-        this.refresh, card.revision) : undefined;
-      if (next) this.lastPicked = next.id;
-      this.recordSoon();
-      return;
-    }
-    if (current && current.period === context.period && this.course.status === '正在读取课表' &&
-      ['UPCOMING', 'ONGOING', 'BREAK', 'NO_CLASS', 'ENDED'].indexOf(current.phrase.topic) >= 0) return;
-    const batch = this.validBatch();
-    const available = batch?.rotation?.entries ?? (batch ? HOME_LOCAL_PHRASES.concat(batch.entries) : HOME_LOCAL_PHRASES);
-    const next = HomeContextRules.pick(available, context, this.appearance, this.history, this.now,
-      this.seed(context), current?.phrase.id ?? this.lastSeen());
-    if (!next) return;
-    const expiry = HomeContextRules.online(next) ? Date.parse(batch?.expiresAt ?? '') : 0;
-    this.reading = new HomeReading(next, context, expiry, this.openedAt, this.refresh);
-    this.lastPicked = next.id;
+    this.reading = phrase ? new HomeReading(phrase, context, 0, 0, snapshot.sequence) : undefined;
+    if (phrase) this.lastPicked = phrase.id;
     this.recordSoon();
   }
 
@@ -172,15 +124,14 @@ export struct HomeContextCard {
 
   private recordSoon(): void {
     const id = this.reading?.phrase.id;
-    const openedAt = this.openedAt;
-    const refresh = this.refresh;
-    const record = (this.channel()?.revision ?? this.context().period) + '/' + openedAt + '/' + refresh + '/' + id;
+    const refresh = this.snapshot?.sequence;
+    const record = refresh + '/' + id;
     if (!this.shown || !this.active || !id || this.lastRecorded === record) return;
     const revision = this.revision;
     setTimeout(() => {
       const current = this.reading;
       if (revision !== this.revision || !this.shown || !this.active || !current || this.lastRecorded === record ||
-        current.openedAt !== openedAt || this.openedAt !== openedAt || current.refresh !== refresh || this.refresh !== refresh ||
+        current.refresh !== refresh || this.snapshot?.sequence !== refresh ||
         current.phrase.id !== id || this.visiblePhrase()?.id !== id) return;
       this.lastRecorded = record;
       this.history.set(id, this.now);
@@ -219,7 +170,7 @@ export struct HomeContextCard {
   private phraseSize(): number {
     const phrase = this.visiblePhrase();
     if (this.channel()) return phrase?.cardSize === 'extraLarge' ? Tokens.F_TITLE : Tokens.F_HEADING;
-    return phrase?.translation && this.validBatch()?.englishTypography === 'extraLarge' ? Tokens.F_TITLE : Tokens.F_HEADING;
+    return phrase?.translation && this.snapshot?.batch?.englishTypography === 'extraLarge' ? Tokens.F_TITLE : Tokens.F_HEADING;
   }
 
   private cardVisible(): Visibility {

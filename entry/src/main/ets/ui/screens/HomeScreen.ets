@@ -33,7 +33,7 @@ import { Motion } from '../theme/Motion';
 import { Breakpoints } from '../theme/Breakpoints';
 import { AppSymbols } from '../theme/AppSymbols';
 import { HomeContextRepository } from '../../data/home/HomeContextRepository';
-import { HOME_DEFAULT_REGION, HomeAppearance, HomeContextRules, HomeCourseContext, HomePhraseBatch, HomeRegion, HomeTimetableState,
+import { HOME_DEFAULT_REGION, HomeAppearance, HomeContextRules, HomeCourseContext, HomePhraseRefresh, HomeRegion, HomeTimetableState,
   HomeWeather } from '../../features/home/HomeContext';
 import { TimetableFocus } from '../../data/timetable/TimetableFocus';
 import { HomeContextCard, HomeWeatherAttribution } from '../components/HomeContextCard';
@@ -54,17 +54,15 @@ const HOME_CARD_H: number = 152;
  */
 @Component
 export struct HomeScreen {
-  @Prop @Watch('refreshHomeContext') contextActive: boolean = true;
-  @StorageLink('homeContextForeground') @Watch('refreshHomeContext') contextForeground: boolean = true;
-  @StorageProp('homeContextOpenedAt') homeOpenedAt: number = 0;
+  @Prop @Watch('onContextVisibility') contextActive: boolean = true;
+  @StorageLink('homeContextForeground') @Watch('onContextVisibility') contextForeground: boolean = true;
   @StorageLink('homeContentRevision') @Watch('refreshHomeContext') homeContentRevision: number = 0;
   @State private homeSid: string = '';
   @State private homeAppearance: HomeAppearance = new HomeAppearance();
   @State private homeRegion: HomeRegion = HOME_DEFAULT_REGION;
   @State private homeNow: number = Date.now();
   @State private homeWeather: HomeWeather | undefined = undefined;
-  @State private homeBatch: HomePhraseBatch | undefined = undefined;
-  @State private homeContentReady: boolean = false;
+  @State private homePhraseSnapshot: HomePhraseRefresh | undefined = undefined;
   @State private homeTimetableState: HomeTimetableState = HomeTimetableState.Loading;
   private settingsRevision: number = -1;
   @StorageProp('activityRevision') @Watch('refreshActivities') activityRevision: number = 0;
@@ -148,7 +146,8 @@ export struct HomeScreen {
   private clockTimer: number = -1;
   private refreshRunning: boolean = false;
   private refreshSeq: number = 0;
-  @State private homePhraseRefresh: number = 0;
+  private homePhraseRequest: number = 0;
+  private homeWasVisible: boolean = false;
   private startedAt: number = 0;
   private loadSeq: number = 0;
   private readyFired: boolean = false;
@@ -157,7 +156,7 @@ export struct HomeScreen {
   private suppressTap: boolean = false;
 
   onEpochChanged(): void {
-    this.refreshHomeContext();
+    this.onContextVisibility();
     // 切回工作台：2 分钟内只复用内存缓存，避免每次切 tab 都重复请求
     if (Date.now() - this.lastLoadAt < 2 * 60 * 1000) {
       this.readLocalTasks();
@@ -174,6 +173,7 @@ export struct HomeScreen {
   }
 
   aboutToAppear(): void {
+    this.onContextVisibility();
     this.refreshActivities();
     this.syncQuickOrder();
     this.startedAt = Date.now();
@@ -196,6 +196,8 @@ export struct HomeScreen {
   }
 
   aboutToDisappear(): void {
+    this.homeWasVisible = false;
+    this.homePhraseRequest++;
     if (this.rotateTimer >= 0) {
       clearInterval(this.rotateTimer);
       this.rotateTimer = -1;
@@ -256,7 +258,7 @@ export struct HomeScreen {
       this.homeAppearance = new HomeAppearance();
       this.homeRegion = HOME_DEFAULT_REGION;
       this.homeWeather = undefined;
-      this.homeContentReady = false;
+      this.homePhraseSnapshot = undefined;
       this.settingsRevision = -1;
     }
     if (!sid.length) return;
@@ -280,15 +282,26 @@ export struct HomeScreen {
     HomeContextRepository.weather(regionId, now).then((weather: HomeWeather | undefined) => {
       if (sid === this.homeSid && regionId === this.homeRegion.id && this.contextVisible()) this.homeWeather = weather;
     });
-    if (!this.homeAppearance.onlineContent) return;
-    const cachedBatch = await HomeContextRepository.cachedContent(now);
-    if (sid === this.homeSid && this.contextVisible()) {
-      if (cachedBatch) this.homeBatch = cachedBatch;
-      this.homeContentReady = true;
-    }
-    if (!this.contextVisible() || sid !== this.homeSid || !this.homeAppearance.onlineContent) return;
-    const batch = await HomeContextRepository.content(now);
-    if (sid === this.homeSid && this.contextVisible()) this.homeBatch = batch;
+  }
+
+  private onContextVisibility(): void {
+    const visible = this.contextVisible();
+    if (visible === this.homeWasVisible) return;
+    this.homeWasVisible = visible;
+    if (visible) this.refreshHomePhrase();
+    else this.homePhraseRequest++;
+  }
+
+  private async refreshHomePhrase(): Promise<void> {
+    if (!this.contextVisible()) return;
+    const request = ++this.homePhraseRequest;
+    const sid = Services.currentSid;
+    if (!sid.length) return;
+    await this.refreshHomeContext();
+    if (request !== this.homePhraseRequest || sid !== this.homeSid || !this.contextVisible()) return;
+    const batch = this.homeAppearance.onlineContent ? await HomeContextRepository.content(Date.now()) : undefined;
+    if (request !== this.homePhraseRequest || sid !== this.homeSid || !this.contextVisible()) return;
+    this.homePhraseSnapshot = { sequence: request, batch: batch };
   }
 
   private freshWeather(): HomeWeather | undefined {
@@ -416,8 +429,7 @@ export struct HomeScreen {
    * refreshing 只由系统置 true，这里只负责置 false。
    */
   private refreshNow(): void {
-    this.homePhraseRefresh++;
-    this.refreshHomeContext();
+    this.refreshHomePhrase();
     const token: number = this.refreshSeq + 1;
     this.refreshSeq = token;
     if (this.refreshTimer >= 0) {
@@ -1925,13 +1937,10 @@ export struct HomeScreen {
                 active: this.contextVisible(),
                 appearance: this.homeAppearance,
                 region: this.homeRegion,
-                now: Math.max(this.homeNow, this.homeOpenedAt),
-                openedAt: this.homeOpenedAt,
-                refresh: this.homePhraseRefresh,
+                now: this.homeNow,
                 weather: this.homeWeather,
                 course: this.courseContext(),
-                batch: this.homeBatch,
-                contentReady: this.homeContentReady
+                snapshot: this.homePhraseSnapshot
               })
               if (this.currentActivities.length > 0) {
                 Column({ space: 6 }) {
