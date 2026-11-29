@@ -56,6 +56,7 @@ const HOME_CARD_H: number = 152;
 export struct HomeScreen {
   @Prop @Watch('onContextVisibility') contextActive: boolean = true;
   @StorageLink('homeContextForeground') @Watch('onContextVisibility') contextForeground: boolean = true;
+  @StorageLink('homeContextOpenedAt') @Watch('onContextVisibility') contextOpenedAt: number = 0;
   @StorageLink('homeContentRevision') @Watch('refreshHomeContext') homeContentRevision: number = 0;
   @State private homeSid: string = '';
   @State private homeSessionRevision: number = 0;
@@ -148,6 +149,10 @@ export struct HomeScreen {
   private refreshRunning: boolean = false;
   private refreshSeq: number = 0;
   private homePhraseRequest: number = 0;
+  private homePhraseOpening: number = -1;
+  private homePhraseSlot: number = -1;
+  private homePhraseSid: string = '';
+  private homePhraseLoading: boolean = false;
   private homeWeatherRequest: number = 0;
   private homeVisibilityRevision: number = 0;
   private homeContextSession = Services.userdata;
@@ -201,6 +206,7 @@ export struct HomeScreen {
 
   aboutToDisappear(): void {
     this.homeWasVisible = false;
+    this.homePhraseLoading = false;
     this.homePhraseRequest++;
     this.homeWeatherRequest++;
     this.homeVisibilityRevision++;
@@ -249,11 +255,7 @@ export struct HomeScreen {
     const names: string[] = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
     this.clockWeek = names[now.getDay()];
     this.homeNow = now.getTime();
-    const batch = this.homePhraseSnapshot?.batch;
-    if (this.homeWasVisible && this.homeAppearance.funContent && this.homeAppearance.onlineContent &&
-      (!batch || !batch.card.items.length || this.homeNow >= Date.parse(batch.expiresAt))) {
-      this.refreshHomePhrase();
-    } else {
+    if (!this.checkHomePhrase()) {
       this.refreshHomeContext();
     }
   }
@@ -309,27 +311,47 @@ export struct HomeScreen {
 
   private onContextVisibility(): void {
     const visible = this.contextVisible();
-    if (visible === this.homeWasVisible) return;
-    this.homeWasVisible = visible;
-    this.homeVisibilityRevision++;
-    if (visible) this.refreshHomePhrase();
-    else {
-      this.homePhraseRequest++;
-      this.homeWeatherRequest++;
+    if (visible !== this.homeWasVisible) {
+      this.homeWasVisible = visible;
+      this.homeVisibilityRevision++;
+      if (!visible) {
+        this.homePhraseLoading = false;
+        this.homePhraseRequest++;
+        this.homeWeatherRequest++;
+      }
     }
+    if (visible) this.checkHomePhrase();
   }
 
-  private async refreshHomePhrase(): Promise<void> {
-    if (!this.contextVisible()) return;
-    const request = ++this.homePhraseRequest;
+  private checkHomePhrase(manual: boolean = false): boolean {
+    if (!this.contextVisible() || this.contextOpenedAt <= 0) return false;
     const sid = Services.currentSid;
-    if (!sid.length) return;
-    await this.refreshHomeContext();
-    if (request !== this.homePhraseRequest || sid !== this.homeSid || !this.contextVisible()) return;
-    const batch = this.homeAppearance.funContent && this.homeAppearance.onlineContent
-      ? await HomeContextRepository.content(Date.now()) : undefined;
-    if (request !== this.homePhraseRequest || sid !== this.homeSid || !this.contextVisible()) return;
-    this.homePhraseSnapshot = { sequence: request, batch: batch };
+    const opening = this.contextOpenedAt;
+    const slot = Math.floor(Date.now() / (10 * 60_000));
+    if (!sid.length || (!manual && (this.homePhraseLoading ||
+      (this.homePhraseSid === sid && this.homePhraseOpening === opening && this.homePhraseSlot === slot)))) return false;
+    this.homePhraseLoading = true;
+    this.refreshHomePhrase(sid, opening, slot);
+    return true;
+  }
+
+  private async refreshHomePhrase(sid: string, opening: number, slot: number): Promise<void> {
+    const request = ++this.homePhraseRequest;
+    try {
+      await this.refreshHomeContext();
+      if (request !== this.homePhraseRequest || sid !== this.homeSid || !this.contextVisible()) return;
+      const enabled = this.homeAppearance.funContent && this.homeAppearance.onlineContent;
+      const batch = enabled ? await HomeContextRepository.content(Date.now()) : undefined;
+      if (request !== this.homePhraseRequest || sid !== this.homeSid || !this.contextVisible()) return;
+      this.homePhraseSid = sid;
+      this.homePhraseOpening = opening;
+      this.homePhraseSlot = slot;
+      if (enabled && (batch !== undefined || Date.parse(this.homePhraseSnapshot?.batch?.expiresAt ?? '') <= Date.now())) {
+        this.homePhraseSnapshot = { sequence: request, batch: batch };
+      }
+    } finally {
+      if (request === this.homePhraseRequest) this.homePhraseLoading = false;
+    }
   }
 
   private freshWeather(): HomeWeather | undefined {
@@ -457,7 +479,7 @@ export struct HomeScreen {
    * refreshing 只由系统置 true，这里只负责置 false。
    */
   private refreshNow(): void {
-    this.refreshHomePhrase();
+    this.checkHomePhrase(true);
     const token: number = this.refreshSeq + 1;
     this.refreshSeq = token;
     if (this.refreshTimer >= 0) {

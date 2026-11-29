@@ -314,6 +314,7 @@ export struct AppShell {
         .tabBar(this.tabItem(2, '我的'))
       }
       .vertical(this.sideNav())
+      .cachedMaxCount(2, TabsCacheMode.CACHE_BOTH_SIDE)
       .barPosition(this.sideNav() ? BarPosition.Start : BarPosition.End)
       .barMode(BarMode.Fixed)
       .barOverlap(!this.sideNav())
