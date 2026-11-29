@@ -110,6 +110,8 @@ export class PowerPoint {
   t: number = 0;
 }
 
+const HOUR_MS: number = 60 * 60 * 1000;
+
 /** 一次充值/上调：t=采样时间，reset=充值后余额，delta=本次充值量（度）。 */
 export class PowerRecharge {
   t: number = 0;
@@ -175,8 +177,21 @@ export class PowerCompare {
   currentDrop: number = 0;
   previousDrop: number = 0;
   deltaPct: number = 0;
+  /** 比较基准名词（今日/本周/本月），用于「今日 2.98 度 · 较昨日同期 +7%」。 */
+  basis: string = '';
   label: string = '';
   previousText: string = '';
+}
+
+/** 同期比较的一段窗口（[start, end]，epoch ms）。 */
+export class PowerWindow {
+  start: number = 0;
+  end: number = 0;
+
+  constructor(start: number, end: number) {
+    this.start = start;
+    this.end = end;
+  }
 }
 
 /** 用电速度估算（跳过充值上升与异常扣减）。 */
@@ -408,36 +423,173 @@ export class PowerStats {
     return stats;
   }
 
-  /** 自然周期同期比较（较昨日/上周/上月同期）。 */
-  static compare(points: PowerPoint[], range: PowerRange, nowMillis: number): PowerCompare {
-    const result: PowerCompare = new PowerCompare();
+  /** 比较所需最短窗口：24h 2h、7d 12h、30d 48h（窗口太短不硬比）。 */
+  static compareMinSpanMs(rangeKey: string): number {
+    if (rangeKey === PowerRangeKey.H24) {
+      return 2 * HOUR_MS;
+    }
+    if (rangeKey === PowerRangeKey.D7) {
+      return 12 * HOUR_MS;
+    }
+    return 48 * HOUR_MS;
+  }
+
+  /**
+   * 采样断档容忍 = max(1h, 3 × 中位采样间隔)，中位数取该档整个取数窗口（与网页 cmpGapTol 同口径）。
+   * 慢频房日更（中位 24h）→ gapTol 72h，日更点不会被误判为断采；实时房 30min → 1.5h。
+   */
+  static compareGapTol(points: PowerPoint[]): number {
+    const gaps: number[] = [];
+    for (let i = 1; i < points.length; i++) {
+      const gap: number = points[i].t - points[i - 1].t;
+      if (gap > 0) {
+        gaps.push(gap);
+      }
+    }
+    if (gaps.length === 0) {
+      return HOUR_MS;
+    }
+    gaps.sort((a: number, b: number) => a - b);
+    return Math.max(HOUR_MS, 3 * gaps[Math.floor(gaps.length / 2)]);
+  }
+
+  /** 窗口内采样（闭区间，与网页 cmpWindowPts 同口径）。 */
+  static windowSamples(points: PowerPoint[], startMs: number, endMs: number): PowerPoint[] {
+    const out: PowerPoint[] = [];
+    for (let i = 0; i < points.length; i++) {
+      if (points[i].t >= startMs && points[i].t <= endMs) {
+        out.push(points[i]);
+      }
+    }
+    return out;
+  }
+
+  /**
+   * 窗口有效性（替代旧版「窗口内首末点跨度 ≥35%」的覆盖判定，旧判定不看起点，断采 12h 仍会硬比）：
+   * 窗口长度 ≥ 下限、≥2 个采样、首点贴窗口起点、末点贴窗口终点、中间没有超过 gapTol 的断档。
+   */
+  static compareWindowOk(samples: PowerPoint[], startMs: number, endMs: number,
+    rangeKey: string, gapTol: number): boolean {
+    if (samples.length < 2) {
+      return false;
+    }
+    if (endMs - startMs < PowerStats.compareMinSpanMs(rangeKey)) {
+      return false;
+    }
+    if (samples[0].t - startMs > gapTol) {
+      return false;
+    }
+    if (endMs - samples[samples.length - 1].t > gapTol) {
+      return false;
+    }
+    for (let i = 1; i < samples.length; i++) {
+      if (samples[i].t - samples[i - 1].t > gapTol) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  /** 徽标基准段：`今日 2.98 度`（今日/本周/本月 + 本期用电）。 */
+  static compareBasisText(compare: PowerCompare): string {
+    const basis: string = compare.basis.length > 0 ? compare.basis : '本期';
+    return basis + ' ' + PowerStats.fmtDrop(compare.currentDrop, compare.valid) + ' 度';
+  }
+
+  /** 徽标涨跌段：`+7.2%`（1 位小数，正数带 +）。 */
+  static comparePercentText(compare: PowerCompare): string {
+    return (compare.deltaPct >= 0 ? '+' : '') + compare.deltaPct.toFixed(1) + '%';
+  }
+
+  /** 完整徽标文案：`今日 2.98 度 · 较昨日同期 +7.2%`；不可比时「同期数据不足」。 */
+  static compareBadgeText(compare: PowerCompare): string {
+    if (!compare.valid) {
+      return '同期数据不足';
+    }
+    const label: string = compare.label.length > 0 ? compare.label : '较同期';
+    return PowerStats.compareBasisText(compare) + ' · ' + label + ' '
+      + PowerStats.comparePercentText(compare);
+  }
+
+  /**
+   * 自然月位移，保留日号与时刻；目标月没有该日号时钳到月末
+   * （与网页 shiftMonth 同口径：12-31 → 11-30，3-31 → 2-28）。
+   */
+  static shiftMonth(ms: number, delta: number): number {
+    const d: Date = new Date(ms);
+    const day: number = d.getDate();
+    d.setDate(1);
+    d.setMonth(d.getMonth() + delta);
+    const daysInMonth: number = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate();
+    d.setDate(Math.min(day, daysInMonth));
+    return d.getTime();
+  }
+
+  /**
+   * 同期比较窗口（与网页 naturalWindows 同口径）：[0]=本期，[1]=上一周期。
+   * 30d 的上一周期终点按自然月位移并钳到月末，避免用「上月 1 日 + 本月已过时长」
+   * 在 12/31、3/31 等日期把窗口越到本月。
+   */
+  static compareWindows(range: PowerRange, nowMillis: number): PowerWindow[] {
     const now: Date = new Date(nowMillis);
     let currentStart: number = 0;
     let previousStart: number = 0;
+    let previousEnd: number = 0;
     if (range.key === PowerRangeKey.H24) {
       currentStart = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, 0, 0).getTime();
-      previousStart = currentStart - 24 * 60 * 60 * 1000;
-      result.label = '较昨日同期';
+      previousStart = currentStart - 24 * HOUR_MS;
+      previousEnd = previousStart + (nowMillis - currentStart);
     } else if (range.key === PowerRangeKey.D7) {
       const dayIdx: number = (now.getDay() + 6) % 7;
       currentStart = new Date(now.getFullYear(), now.getMonth(), now.getDate() - dayIdx, 0, 0, 0).getTime();
-      previousStart = currentStart - 7 * 24 * 60 * 60 * 1000;
-      result.label = '较上周同期';
+      previousStart = currentStart - 7 * 24 * HOUR_MS;
+      previousEnd = previousStart + (nowMillis - currentStart);
     } else {
       currentStart = new Date(now.getFullYear(), now.getMonth(), 1, 0, 0, 0).getTime();
       previousStart = new Date(now.getFullYear(), now.getMonth() - 1, 1, 0, 0, 0).getTime();
+      previousEnd = PowerStats.shiftMonth(nowMillis, -1);
+    }
+    const out: PowerWindow[] = [];
+    out.push(new PowerWindow(currentStart, nowMillis));
+    out.push(new PowerWindow(previousStart, previousEnd));
+    return out;
+  }
+
+  /**
+   * 自然周期同期比较（较昨日/上周/上月同期）。
+   * 有效性守卫见规格 v2：最短窗口、两侧 ≥2 采样、gapTol 断档（起点/终点/中间）、本期 ≥0.05 度 / 上期 ≥0.10 度；
+   * 任一不满足即 valid=false（不硬凑），展示层再给「同期数据不足」。
+   */
+  static compare(points: PowerPoint[], range: PowerRange, nowMillis: number): PowerCompare {
+    const result: PowerCompare = new PowerCompare();
+    if (range.key === PowerRangeKey.H24) {
+      result.basis = '今日';
+      result.label = '较昨日同期';
+    } else if (range.key === PowerRangeKey.D7) {
+      result.basis = '本周';
+      result.label = '较上周同期';
+    } else {
+      result.basis = '本月';
       result.label = '较上月同期';
     }
-    const windowMs: number = nowMillis - currentStart;
-    if (windowMs <= 0) {
+    const windows: PowerWindow[] = PowerStats.compareWindows(range, nowMillis);
+    const currentStart: number = windows[0].start;
+    const currentEnd: number = windows[0].end;
+    const previousStart: number = windows[1].start;
+    const previousEnd: number = windows[1].end;
+    if (currentEnd - currentStart <= 0) {
       return result;
     }
-    const current: RangeStats = PowerStats.deriveWindow(points, currentStart, nowMillis);
-    const previous: RangeStats = PowerStats.deriveWindow(points, previousStart, previousStart + windowMs);
-    const coverage: number = 0.35;
-    if (!current.valid || !previous.valid
-      || current.hours < windowMs / (60 * 60 * 1000) * coverage
-      || previous.hours < windowMs / (60 * 60 * 1000) * coverage) {
+    const gapTol: number = PowerStats.compareGapTol(points);
+    const currentSamples: PowerPoint[] = PowerStats.windowSamples(points, currentStart, currentEnd);
+    const previousSamples: PowerPoint[] = PowerStats.windowSamples(points, previousStart, previousEnd);
+    if (!PowerStats.compareWindowOk(currentSamples, currentStart, currentEnd, range.key, gapTol)
+      || !PowerStats.compareWindowOk(previousSamples, previousStart, previousEnd, range.key, gapTol)) {
+      return result;
+    }
+    const current: RangeStats = PowerStats.deriveWindow(points, currentStart, currentEnd);
+    const previous: RangeStats = PowerStats.deriveWindow(points, previousStart, previousEnd);
+    if (!current.valid || !previous.valid || current.drop < 0.05 || previous.drop < 0.10) {
       return result;
     }
     result.valid = true;

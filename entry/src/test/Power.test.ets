@@ -9,12 +9,15 @@ import {
   PowerRangeKey,
   PowerRooms,
   PowerStats,
+  PowerWindow,
   RoomInfo
 } from '../main/ets/data/power/PowerModels';
 import { PowerRepository, PowerHistoryResult, PowerRowResult } from '../main/ets/data/power/PowerRepository';
 import { RangeStats } from '../main/ets/data/power/PowerModels';
 import { PowerPrefs, PowerPrefsData } from '../main/ets/data/power/PowerPrefs';
 import { Blob, JsonBlob } from '../main/ets/data/sync/JsonBlob';
+import { Api } from '../main/ets/data/net/Api';
+import { ApiResult } from '../main/ets/data/net/ApiResult';
 import { FakeApi } from './support/FakeApi';
 
 function point(q: number, t: number): PowerPoint {
@@ -25,6 +28,54 @@ function point(q: number, t: number): PowerPoint {
 }
 
 const HOUR: number = 60 * 60 * 1000;
+
+/** 从 from 起每 24h 一个采样（q 每天下降 2 度），用于 30d 档历史充足性用例。 */
+function dailySeries(from: number, to: number): PowerPoint[] {
+  const out: PowerPoint[] = [];
+  let q: number = 1000;
+  for (let t = from; t <= to; t += 24 * HOUR) {
+    out.push(point(q, t));
+    q -= 2;
+  }
+  return out;
+}
+
+function historyBody(points: PowerPoint[]): string {
+  const rows: string[] = [];
+  for (let i = 0; i < points.length; i++) {
+    rows.push('{"ts":"' + new Date(points[i].t).toISOString() + '","quantity":' + points[i].q + '}');
+  }
+  return '[' + rows.join(',') + ']';
+}
+
+function isoParam(ms: number): string {
+  return encodeURIComponent(new Date(ms).toISOString());
+}
+
+/** 记录请求并返回同一份 power_history 响应的假网络层（验证分片次数/参数）。 */
+class HistoryApi implements Api {
+  body: string = '[]';
+  paths: string[] = [];
+
+  async get(path: string, authenticated: boolean = true, readTimeoutMs: number = 0,
+    retryOnNetworkFailure: boolean = true): Promise<ApiResult> {
+    this.paths.push(path);
+    return ApiResult.success(this.body);
+  }
+
+  async post(path: string, body: string, prefer: string = '', authenticated: boolean = true,
+    readTimeoutMs: number = 0): Promise<ApiResult> {
+    return ApiResult.success('[]');
+  }
+
+  async patch(path: string, body: string, prefer: string = '', authenticated: boolean = true): Promise<ApiResult> {
+    return ApiResult.success('[]');
+  }
+
+  async delete(path: string, authenticated: boolean = true): Promise<ApiResult> {
+    return ApiResult.success('[]');
+  }
+}
 
 export default function powerTest() {
   describe('PowerRooms', () => {
@@ -253,6 +304,121 @@ export default function powerTest() {
     });
   });
 
+  describe('PowerCompareV2', () => {
+    it('min_span_and_gap_tolerance', 0, () => {
+      expect(PowerStats.compareMinSpanMs(PowerRangeKey.H24)).assertEqual(2 * HOUR);
+      expect(PowerStats.compareMinSpanMs(PowerRangeKey.D7)).assertEqual(12 * HOUR);
+      expect(PowerStats.compareMinSpanMs(PowerRangeKey.D30)).assertEqual(48 * HOUR);
+      // 中位采样间隔 30min → gapTol = max(1h, 1.5h)；断档/不足 1h 时保底 1h
+      const fast: PowerPoint[] = [];
+      for (let i = 0; i < 5; i++) {
+        fast.push(point(100 - i, i * HOUR / 2));
+      }
+      expect(PowerStats.compareGapTol(fast)).assertEqual(90 * 60 * 1000);
+      // 慢频房日更（中位 24h）→ 72h，日更点不会被误判断采
+      const slow: PowerPoint[] = [];
+      for (let i = 0; i < 5; i++) {
+        slow.push(point(100 - i, i * 24 * HOUR));
+      }
+      expect(PowerStats.compareGapTol(slow)).assertEqual(72 * HOUR);
+      expect(PowerStats.compareGapTol([point(1, 0)])).assertEqual(HOUR);
+    });
+
+    it('compare_30d_invalid_with_only_30d_history', 0, () => {
+      const now: number = new Date(2026, 10, 29, 20, 0).getTime();
+      // 云端只保留 30 天：上月 1 日→上月同一日（31–60 天前）整段取不到
+      const points: PowerPoint[] = dailySeries(now - 30 * 24 * HOUR, now);
+      const compare: PowerCompare = PowerStats.compare(points, PowerRange.D30, now);
+      expect(compare.label).assertEqual('较上月同期');
+      expect(compare.basis).assertEqual('本月');
+      expect(compare.valid).assertFalse();
+      expect(PowerStats.compareBadgeText(compare)).assertEqual('同期数据不足');
+    });
+
+    it('compare_30d_valid_with_75d_history', 0, () => {
+      const now: number = new Date(2026, 10, 29, 20, 0).getTime();
+      const points: PowerPoint[] = dailySeries(now - 75 * 24 * HOUR, now);
+      const compare: PowerCompare = PowerStats.compare(points, PowerRange.D30, now);
+      expect(compare.valid).assertTrue();
+      expect(compare.currentDrop > 0.05).assertTrue();
+      expect(compare.previousDrop > 0.10).assertTrue();
+      expect(compare.label).assertEqual('较上月同期');
+      expect(PowerStats.compareBadgeText(compare).indexOf('本月 ')).assertEqual(0);
+      expect(PowerStats.compareBadgeText(compare).indexOf(' · 较上月同期 ') > 0).assertTrue();
+    });
+
+    it('compare_30d_previous_window_clamps_december', 0, () => {
+      const now: number = new Date(2026, 11, 31, 20, 0).getTime();
+      const windows: PowerWindow[] = PowerStats.compareWindows(PowerRange.D30, now);
+      expect(windows[0].start).assertEqual(new Date(2026, 11, 1, 0, 0).getTime());
+      expect(windows[0].end).assertEqual(now);
+      expect(windows[1].start).assertEqual(new Date(2026, 10, 1, 0, 0).getTime());
+      // 11 月没有 31 日 → 上月同期钳到 11-30 20:00（而不是 12-01/12-02）
+      expect(windows[1].end).assertEqual(new Date(2026, 10, 30, 20, 0).getTime());
+    });
+
+    it('compare_30d_previous_window_clamps_february', 0, () => {
+      const now: number = new Date(2026, 2, 31, 20, 0).getTime();
+      const windows: PowerWindow[] = PowerStats.compareWindows(PowerRange.D30, now);
+      expect(windows[1].start).assertEqual(new Date(2026, 1, 1, 0, 0).getTime());
+      // 2026 平年 2 月 28 天 → 钳到 2-28 20:00
+      expect(windows[1].end).assertEqual(new Date(2026, 1, 28, 20, 0).getTime());
+    });
+
+    it('compare_invalid_when_today_missing_12h', 0, () => {
+      const now: number = new Date(2026, 10, 15, 19, 0).getTime();
+      const todayStart: number = new Date(2026, 10, 15, 0, 0).getTime();
+      const points: PowerPoint[] = [];
+      let q: number = 1000;
+      for (let t = todayStart - 24 * HOUR; t <= now; t += HOUR / 2) {
+        // 今日 00:00 后断采 12h（首点离窗口起点 12h）
+        if (t > todayStart && t < todayStart + 12 * HOUR) {
+          continue;
+        }
+        points.push(point(q, t));
+        q -= 0.2;
+      }
+      const compare: PowerCompare = PowerStats.compare(points, PowerRange.H24, now);
+      expect(compare.valid).assertFalse();
+      expect(compare.label).assertEqual('较昨日同期');
+    });
+
+    it('compare_invalid_under_2h_min_span', 0, () => {
+      const now: number = new Date(2026, 10, 15, 1, 30).getTime();
+      const todayStart: number = new Date(2026, 10, 15, 0, 0).getTime();
+      const points: PowerPoint[] = [];
+      let q: number = 100;
+      for (let t = todayStart - 24 * HOUR; t <= now; t += HOUR / 2) {
+        points.push(point(q, t));
+        q -= 0.2;
+      }
+      // 1.5h < 2h 下限：窗口太短不硬比（00:30 的 24h 档同口径）
+      const compare: PowerCompare = PowerStats.compare(points, PowerRange.H24, now);
+      expect(compare.valid).assertFalse();
+    });
+
+    it('compare_badge_text', 0, () => {
+      const compare: PowerCompare = new PowerCompare();
+      compare.valid = true;
+      compare.basis = '本周';
+      compare.label = '较上周同期';
+      compare.currentDrop = 31.1;
+      compare.deltaPct = 2;
+      expect(PowerStats.compareBasisText(compare)).assertEqual('本周 31.10 度');
+      expect(PowerStats.comparePercentText(compare)).assertEqual('+2.0%');
+      expect(PowerStats.compareBadgeText(compare)).assertEqual('本周 31.10 度 · 较上周同期 +2.0%');
+      compare.basis = '今日';
+      compare.label = '较昨日同期';
+      compare.currentDrop = 2.98;
+      compare.deltaPct = 7;
+      expect(PowerStats.compareBadgeText(compare)).assertEqual('今日 2.98 度 · 较昨日同期 +7.0%');
+      compare.deltaPct = -7;
+      expect(PowerStats.compareBadgeText(compare)).assertEqual('今日 2.98 度 · 较昨日同期 -7.0%');
+      compare.valid = false;
+      expect(PowerStats.compareBadgeText(compare)).assertEqual('同期数据不足');
+    });
+  });
+
   describe('PowerPrefs', () => {
     it('read_defaults_and_normalize', 0, () => {
       const empty: Blob = {};
@@ -355,6 +521,66 @@ export default function powerTest() {
       expect(fallback.ok).assertTrue();
       expect(fallback.fromCache).assertTrue();
       expect(fallback.row !== undefined && fallback.row.q === 10).assertTrue();
+    });
+    it('load_history_window_under_30d_single_request', 0, async () => {
+      const api: HistoryApi = new HistoryApi();
+      const now: number = new Date(2026, 10, 29, 20, 0).getTime();
+      api.body = '[{"ts":"2026-11-28T20:00:00.000Z","quantity":10}]';
+      const repo: PowerRepository = new PowerRepository(api, () => now);
+      const result: PowerHistoryResult = await repo.loadHistoryWindow('4-23A---305', 14 * 24 * HOUR, false);
+      expect(result.ok).assertTrue();
+      // 24h/7d 各档取数窗口 ≤30 天：仍是单请求，不带 lt
+      expect(api.paths.length).assertEqual(1);
+      expect(api.paths[0].indexOf('ts=gte.' + isoParam(now - 14 * 24 * HOUR)) > 0).assertTrue();
+      expect(api.paths[0].indexOf('ts=lt.') < 0).assertTrue();
+    });
+
+    it('loads_70d_history_in_30d_chunks_and_dedupes', 0, async () => {
+      const api: HistoryApi = new HistoryApi();
+      const now: number = new Date(2026, 10, 29, 20, 0).getTime();
+      const points: PowerPoint[] = dailySeries(now - 75 * 24 * HOUR, now);
+      api.body = historyBody(points);
+      const repo: PowerRepository = new PowerRepository(api, () => now);
+      const result: PowerHistoryResult = await repo.loadHistoryWindow('4-23A---305', 70 * 24 * HOUR, false);
+      expect(result.ok).assertTrue();
+      // 70 天 → 3 片（30 + 30 + 10），每片带 gte/lt
+      expect(api.paths.length).assertEqual(3);
+      expect(api.paths[0].indexOf('ts=gte.' + isoParam(now - 70 * 24 * HOUR)) > 0).assertTrue();
+      expect(api.paths[0].indexOf('ts=lt.' + isoParam(now - 40 * 24 * HOUR)) > 0).assertTrue();
+      expect(api.paths[1].indexOf('ts=gte.' + isoParam(now - 40 * 24 * HOUR)) > 0).assertTrue();
+      expect(api.paths[1].indexOf('ts=lt.' + isoParam(now - 10 * 24 * HOUR)) > 0).assertTrue();
+      expect(api.paths[2].indexOf('ts=gte.' + isoParam(now - 10 * 24 * HOUR)) > 0).assertTrue();
+      expect(api.paths[2].indexOf('ts=lt.' + isoParam(now)) > 0).assertTrue();
+      expect(api.paths[0].indexOf('order=ts.asc') > 0).assertTrue();
+      expect(api.paths[0].indexOf('limit=2000') > 0).assertTrue();
+      // 三片返回同一份数据：拼接后按半小时刻度去重，不重复计数
+      expect(result.points.length).assertEqual(points.length);
+      const compare: PowerCompare = PowerStats.compare(result.points, PowerRange.D30, now);
+      expect(compare.valid).assertTrue();
+    });
+
+    it('loads_70d_with_only_30d_history_makes_30d_incomparable', 0, async () => {
+      const api: HistoryApi = new HistoryApi();
+      const now: number = new Date(2026, 10, 29, 20, 0).getTime();
+      api.body = historyBody(dailySeries(now - 30 * 24 * HOUR, now));
+      const repo: PowerRepository = new PowerRepository(api, () => now);
+      const result: PowerHistoryResult = await repo.loadHistoryWindow('4-23A---305', 70 * 24 * HOUR, false);
+      expect(result.ok).assertTrue();
+      const compare: PowerCompare = PowerStats.compare(result.points, PowerRange.D30, now);
+      expect(compare.valid).assertFalse();
+    });
+
+    it('dedupes_same_half_hour_slot_keeps_nearest', 0, () => {
+      const base: number = new Date(2026, 10, 15, 12, 0).getTime();
+      const points: PowerPoint[] = [
+        point(10, base + 60 * 1000),          // 12:01 → 12:00 刻度，但离刻度更远
+        point(11, base),                      // 12:00 → 最近，保留
+        point(12, base + 30 * 60 * 1000)      // 12:30 → 独立刻度
+      ];
+      const out: PowerPoint[] = PowerRepository.dedupeSlots(points);
+      expect(out.length).assertEqual(2);
+      expect(out[0].q).assertEqual(11);
+      expect(out[1].q).assertEqual(12);
     });
   });
 }

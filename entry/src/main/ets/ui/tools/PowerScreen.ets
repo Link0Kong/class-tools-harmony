@@ -55,6 +55,8 @@ export struct PowerScreen {
   @State private chartH: number = 196;
   @State private comparePoints: PowerPoint[] = [];
   @State private compare: PowerCompare = new PowerCompare();
+  /** 同期比较取数中：不显示「同期数据不足」提示，避免加载时闪烁。 */
+  @State private compareLoading: boolean = false;
   @State private slow: SlowEstimate = new SlowEstimate();
   @State private estimate: PowerEstimate = new PowerEstimate();
   @State private estimateDays: number = 0;
@@ -149,6 +151,9 @@ export struct PowerScreen {
     this.points = [];
     this.rechargePoints30 = [];
     this.stats = new RangeStats();
+    this.comparePoints = [];
+    this.compare = new PowerCompare();
+    this.compareLoading = true;
     this.savePrefs(rv, this.low);
     this.load(false);
   }
@@ -169,6 +174,7 @@ export struct PowerScreen {
   }
 
   private async refreshCompare(force: boolean): Promise<void> {
+    this.compareLoading = true;
     const windowResult: PowerHistoryResult = await Services.power.loadHistoryWindow(this.sel,
       this.compareWindowMs(), force);
     this.comparePoints = windowResult.points;
@@ -180,10 +186,14 @@ export struct PowerScreen {
     const estPoints: PowerPoint[] = this.comparePoints.length > 1 ? this.comparePoints : this.points;
     this.estimate = PowerStats.estimate(estPoints);
     this.estimateDays = this.hasValue() ? PowerStats.daysLeft(this.quantity(), this.estimate.ratePerDay) : 0;
+    this.compareLoading = false;
   }
 
   private async onRange(key: string): Promise<void> {
     this.rangeKey = key;
+    // 先清掉上一档的比较结果，避免切换后短暂显示「本档」的旧百分比。
+    this.compare = new PowerCompare();
+    this.compareLoading = true;
     this.cursor = -1;
     this.cursorText = '';
     const result: PowerHistoryResult = await Services.power.loadHistory(this.sel, this.range(), false);
@@ -564,15 +574,36 @@ export struct PowerScreen {
       .margin({ right: 6, bottom: 6 })
   }
 
+  /** 同期比较徽标：基准（今日/本周/本月度数）弱化，百分比保留涨跌色。 */
+  @Builder
+  compareTag() {
+    Row() {
+      Text(PowerStats.compareBasisText(this.compare) + ' · ')
+        .fontSize(Tokens.F_CAPTION)
+        .fontColor(Tokens.TEXT_TERTIARY)
+      Text(this.compare.label + ' ')
+        .fontSize(Tokens.F_CAPTION)
+        .fontColor(Tokens.TEXT_SECONDARY)
+      Text(PowerStats.comparePercentText(this.compare))
+        .fontSize(Tokens.F_CAPTION)
+        .fontWeight(FontWeight.Bold)
+        .fontColor(this.compare.deltaPct <= 0 ? Tokens.MIST_TEAL : Tokens.WARM_SAND)
+    }
+    .alignItems(VerticalAlign.Center)
+    .padding({ left: 8, right: 8, top: 4, bottom: 4 })
+    .backgroundColor(this.compare.deltaPct <= 0 ? Tokens.TINT_TEAL : Tokens.tint(Tokens.WARM_SAND, 0.12))
+    .borderRadius(Tokens.RADIUS_PILL)
+    .margin({ right: 6, bottom: 6 })
+  }
+
   private compareText(): string {
     if (this.compare.label.length === 0) {
       return '';
     }
     if (!this.compare.valid) {
-      return this.compare.label + ' · 历史数据不足';
+      return this.compareLoading ? '' : '同期数据不足';
     }
-    return this.compare.label + ' ' + (this.compare.deltaPct >= 0 ? '+' : '')
-      + this.compare.deltaPct.toFixed(1) + '%';
+    return PowerStats.compareBadgeText(this.compare);
   }
 
   /**
@@ -725,13 +756,11 @@ export struct PowerScreen {
             this.metaTag(this.lastRechargeText(), Tokens.WARM_SAND, Tokens.tint(Tokens.WARM_SAND, 0.12))
           }
           if (this.compareText().length > 0) {
-            this.metaTag(this.compareText(),
-              this.compare.valid
-                ? (this.compare.deltaPct <= 0 ? Tokens.MIST_TEAL : Tokens.WARM_SAND)
-                : Tokens.TEXT_TERTIARY,
-              this.compare.valid
-                ? (this.compare.deltaPct <= 0 ? Tokens.TINT_TEAL : Tokens.tint(Tokens.WARM_SAND, 0.12))
-                : Tokens.CONTROL_SOFT)
+            if (this.compare.valid) {
+              this.compareTag()
+            } else {
+              this.metaTag(this.compareText(), Tokens.TEXT_TERTIARY, Tokens.CONTROL_SOFT)
+            }
           }
           if (this.estimate.deductCount > 0) {
             this.metaTag('异常扣减 ' + this.estimate.deductCount + ' 次 · '
