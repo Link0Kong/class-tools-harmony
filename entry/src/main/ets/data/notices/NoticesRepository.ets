@@ -1,4 +1,4 @@
-﻿import { Api } from '../net/Api';
+import { Api } from '../net/Api';
 import { ApiResult } from '../net/ApiResult';
 import { NoticeFilter, NoticeGroup, NoticeItemMeta, NoticeRow, NoticeSigRow } from './NoticeModels';
 import { NoticeBodyParser } from './NoticeParser';
@@ -149,6 +149,8 @@ export class NoticesRepository {
   private signature: string = '';
   private cache: NoticeEntry[] = [];
   private cachedAt: number = 0;
+  private diskSignature: string | undefined = undefined;
+  private diskSavedAt: number = 0;
   private loaded: boolean = false;
   private hydratedKey: string = '';
   /** 并发合并：工作台与通知扫描同时冷启动时只发一轮签名/整表请求。 */
@@ -185,6 +187,8 @@ export class NoticesRepository {
     this.cache = [];
     this.signature = '';
     this.cachedAt = 0;
+    this.diskSignature = undefined;
+    this.diskSavedAt = 0;
     this.loaded = false;
     const blob: NoticeCacheBlob | undefined = this.persist ? await NoticeCacheStore.load(sid) : undefined;
     if (sid !== this.sidProvider() || blob === undefined) {
@@ -200,6 +204,8 @@ export class NoticesRepository {
     this.cache = NoticesRepository.buildEntries(rows);
     this.signature = blob.signature;
     this.cachedAt = blob.savedAt;
+    this.diskSignature = blob.signature;
+    this.diskSavedAt = blob.savedAt;
     this.loaded = true;
   }
 
@@ -243,6 +249,8 @@ export class NoticesRepository {
     this.cache = [];
     this.signature = '';
     this.cachedAt = 0;
+    this.diskSignature = undefined;
+    this.diskSavedAt = 0;
     this.loaded = false;
     await NoticeCacheStore.clear(sid);
   }
@@ -321,11 +329,18 @@ export class NoticesRepository {
     this.cachedAt = now;
     this.loaded = true;
     const sid: string = this.sidProvider();
-    const blob: NoticeCacheBlob = new NoticeCacheBlob();
-    blob.signature = signature;
-    blob.savedAt = now;
-    blob.rowsJson = rawJson;
-    if (this.persist) await NoticeCacheStore.save(sid, blob);
+    // 只有成功落盘才更新磁盘签名和时间，写入失败时下一次刷新重试。
+    if (this.persist && (this.diskSignature !== signature || now - this.diskSavedAt >= 60 * 60 * 1000)) {
+      const blob: NoticeCacheBlob = new NoticeCacheBlob();
+      blob.signature = signature;
+      blob.savedAt = now;
+      blob.rowsJson = rawJson;
+      const saved: boolean = await NoticeCacheStore.save(sid, blob);
+      if (saved && sid === this.sidProvider()) {
+        this.diskSignature = signature;
+        this.diskSavedAt = now;
+      }
+    }
     if (sid !== this.sidProvider()) return new NoticesResult(false, [], false, '账号已切换');
     return new NoticesResult(true, entries, false, '');
   }
