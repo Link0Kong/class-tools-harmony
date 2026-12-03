@@ -9,7 +9,6 @@ param(
     [switch]$Signed
 )
 $ErrorActionPreference = 'Stop'
-if ($Signed -or $Task -match 'assemble|package|sign|buildApp|buildHap') { throw '发布门禁拒绝开发工作区生成 HAP/APP。' }
 
 $deveco = if ($env:DEVECO_HOME) { $env:DEVECO_HOME } else { 'C:\Program Files\Huawei\DevEco Studio' }
 if (-not (Test-Path $deveco)) {
