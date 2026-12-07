@@ -55,11 +55,12 @@ export struct FileTransferScreen {
   aboutToAppear(): void {
     this.visible = true;
     this.refresh(true);
+    // 列表刷新从 5s 降到 15s：文件传输不是强实时场景，避免后台频繁网络请求与重渲染
     this.pollTimer = setInterval(() => {
       if (!this.uploading) {
         this.refresh(false);
       }
-    }, 5000);
+    }, 15000);
   }
 
   aboutToDisappear(): void {

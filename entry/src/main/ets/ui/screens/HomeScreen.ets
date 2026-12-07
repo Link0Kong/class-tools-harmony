@@ -238,7 +238,10 @@ export struct HomeScreen {
 
   private scheduleClock(): void {
     this.clockTimer = setTimeout(() => {
-      this.tickClock();
+      // 非首页可见（切到「全部/我的」或打开工具页）时不再写 @State，避免整页重渲染
+      if (this.contextVisible()) {
+        this.tickClock();
+      }
       this.scheduleClock();
     }, 30000 - Date.now() % 30000);
   }
@@ -286,6 +289,8 @@ export struct HomeScreen {
     if (!sid.length) return;
     if (this.settingsRevision !== this.homeContentRevision) {
       const settings = await HomeContextRepository.settings(sid);
+      // 地名表异步就绪后再查地区，避免主线程同步读 181KB rawfile
+      await HomeContextRepository.regionsAsync();
       if (visibility !== this.homeVisibilityRevision || sid !== Services.currentSid || session !== Services.userdata ||
         revision !== this.homeContentRevision || !this.contextVisible()) return;
       this.settingsRevision = revision;
@@ -320,7 +325,10 @@ export struct HomeScreen {
         this.homeWeatherRequest++;
       }
     }
-    if (visible) this.checkHomePhrase();
+    if (visible) {
+      // 回到首页立即刷新一次时间/课表状态，随后再处理文案轮换
+      this.tickClock();
+    }
   }
 
   private checkHomePhrase(manual: boolean = false): boolean {
@@ -380,15 +388,13 @@ export struct HomeScreen {
 
 
   private async loadCards(): Promise<void> {
-    // 首帧可能早于根页面写入会话身份，等 sid 就绪后再读本机布局
+    // 首帧可能早于根页面写入会话身份：只补一次短延迟，避免原 15×200ms 轮询空转
     let sid: string = Services.currentSid;
-    let tries: number = 0;
-    while (sid.length === 0 && tries < 15) {
+    if (sid.length === 0) {
       await new Promise<void>((resolve: () => void) => {
-        setTimeout(resolve, 200);
+        setTimeout(resolve, 120);
       });
       sid = Services.currentSid;
-      tries += 1;
     }
     if (sid.length === 0) {
       return;
@@ -696,34 +702,28 @@ export struct HomeScreen {
         }
       }, 600);
     }
-    // 各模块并行请求，互不阻塞（原来串行最坏要等 5 个 10s 超时）
-    const marksPromise = Services.marks.refresh(false);
-    const ttPromise = Services.loadTimetableForView(force);
-    const ntPromise = Services.notices.load(force);
+    // 各模块并行请求，且每项完成即回填自己的状态（不再按顺序串行 await：慢项不压后项）
     const prefs = PowerPrefs.read(Services.userdata.currentSections());
     let powerPromise: Promise<PowerRowResult> | undefined = undefined;
     if (prefs.sel.length > 0) {
       powerPromise = Services.power.loadRow(prefs.sel, false);
     }
-
-    try {
-      await marksPromise;
-    } catch (e) {
-      // 单项失败不影响其余模块
-    }
-    try {
-      const tt: TtResult = await ttPromise;
+    const marksReady: Promise<void> = Services.marks.refresh(false).then((): void => {
+    }).catch((): void => {
+    });
+    const ttWork: Promise<void> = Services.loadTimetableForView(force).then((tt: TtResult): void => {
       if (seq === this.loadSeq) {
         this.ttSnapshot = tt.snapshot;
         this.plan = TtCalendar.plan(tt.snapshot, Date.now());
         this.homeTimetableState = !tt.ok && tt.message === '暂无课表数据' ? HomeTimetableState.Unconfigured
           : !tt.ok || tt.message.length > 0 ? HomeTimetableState.Failed : HomeTimetableState.Ready;
       }
-    } catch (e) {
+    }).catch((): void => {
       if (seq === this.loadSeq) this.homeTimetableState = HomeTimetableState.Failed;
-    }
-    try {
-      const nt: NoticesResult = await ntPromise;
+    });
+    const ntWork: Promise<void> = Services.notices.load(force).then(async (nt: NoticesResult): Promise<void> => {
+      // 已处理标记先到位，通知卡片的完成态才准确
+      await marksReady;
       if (seq === this.loadSeq) {
         this.applyNotices(nt.entries, nt.ok);
         HomeNtBadge.update(Services.currentSid, Services.notices.currentSignature()).then((isNew: boolean) => {
@@ -732,14 +732,14 @@ export struct HomeScreen {
           }
         });
       }
-    } catch (e) {
+    }).catch((): void => {
       if (seq === this.loadSeq) {
         this.ntState = 'error';
       }
-    }
+    });
+    const work: Promise<void>[] = [ttWork, ntWork];
     if (powerPromise !== undefined) {
-      try {
-        const rowResult: PowerRowResult = await powerPromise;
+      work.push(powerPromise.then((rowResult: PowerRowResult): void => {
         const row: PowerRow | undefined = rowResult.row;
         if (seq === this.loadSeq) {
           this.powerHas = true;
@@ -752,16 +752,20 @@ export struct HomeScreen {
             this.powerUpd = HomeDigest.updText(row.updatedAt);
           }
         }
-      } catch (e) {
-        // 忽略
-      }
+      }).catch((): void => {
+      }));
     }
+    await Promise.all(work);
     if (seq === this.loadSeq) {
       this.finishLoading();
     }
   }
 
   private rotateTick(): void {
+    // 首页不可见（切 Tab / 打开工具页）时不驱动轮播动画，避免无意义整页重渲染
+    if (!this.contextVisible()) {
+      return;
+    }
     const hwCount: number = this.hwItems.length;
     const ntCount: number = this.ntItems.length;
     if (hwCount <= 1 && ntCount <= 1) {

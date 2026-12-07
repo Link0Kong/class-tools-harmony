@@ -11,7 +11,7 @@
 
 - **客户端**：ArkTS + ArkUI，Stage 模型。任务首页在本机汇总个人待办与班级作业，完整编辑器和通知网页沿用当前登录身份。
 - **零第三方运行依赖**：不引入第三方 UI 库、网络库或图标库，只使用系统 Kit。
-- **多端同源**：与其余四端共用 CloudBase PostgreSQL + PostgREST 风格的数据契约
+- **多端同源**：与其余四端共用班级后端 PostgreSQL + PostgREST 风格的数据契约
   （`userdata` v6、`marks`、`visits` 等），同一账号在任意端改动可互相同步。
 - **自适应布局**：手机、平板、折叠屏与 2in1 使用同一套断点与内容宽度策略。
 
@@ -121,7 +121,7 @@ docs/                         ROADMAP.md / ACCEPTANCE.md
 - **SDK**：HarmonyOS SDK API 26，DevEco Studio 26.0
 - **构建**：hvigor + ohpm
 - **测试**：@ohos/hypium
-- **数据**：CloudBase PostgreSQL + PostgREST 风格 REST 网关；本机 preferences 与文件分桶缓存
+- **数据**：班级后端 PostgreSQL + PostgREST 风格 REST 网关；本机 preferences 与文件分桶缓存
 
 ## 相关仓库
 

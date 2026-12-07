@@ -1,4 +1,4 @@
-﻿import { uiMaterial } from '@kit.ArkUI';
+import { uiMaterial } from '@kit.ArkUI';
 import { hdsMaterial } from '@kit.UIDesignKit';
 
 /**
@@ -46,6 +46,26 @@ export class Immersive {
       return hdsMaterial.MaterialLevel.SMOOTH;
     }
     return hdsMaterial.MaterialLevel.ADAPTIVE;
+  }
+
+  private static lowEndCache: boolean | undefined = undefined;
+
+  /**
+   * 低端机 / 弱材质档位判定（结果缓存一次）。
+   * 用于全屏多层渐变、常驻模糊等纯 GPU 合成项降级，避免低端机每帧做全屏采样。
+   */
+  static lowEnd(): boolean {
+    if (Immersive.lowEndCache !== undefined) {
+      return Immersive.lowEndCache;
+    }
+    let weak: boolean = false;
+    try {
+      weak = uiMaterial.getGlobalMaterialLevel() === uiMaterial.MaterialLevel.SMOOTH;
+    } catch (e) {
+      weak = false;
+    }
+    Immersive.lowEndCache = weak;
+    return weak;
   }
 
   /** 悬浮底部导航：通透、可交互、带按压光效。 */

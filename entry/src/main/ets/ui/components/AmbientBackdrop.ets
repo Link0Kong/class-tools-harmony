@@ -1,14 +1,20 @@
-﻿import { Tokens } from '../theme/Tokens';
+import { Tokens } from '../theme/Tokens';
+import { Immersive } from '../theme/Immersive';
 
 /**
  * 全局环境光背景：柔和的空气感极光。
  * 光晕位置与半径按实际可用宽高计算，手机 / 折叠屏 / 平板都能均匀铺满，
  * 避免大屏上光晕挤在左上角、整块背景发白。
+ *
+ * 低端机（系统材质档位为弱）只保留 1 线性 + 2 径向共 3 层，去掉两层径向渐变，
+ * 减少全屏 GPU 混合成本（视觉差异仅在低端机，且仍保留主色调）。
  */
 @Component
 export struct AmbientBackdrop {
   @State private w: number = 0;
   @State private h: number = 0;
+  /** 设备材质档位只在首次构建时判定一次。 */
+  private weak: boolean = Immersive.lowEnd();
 
   private spread(): number {
     const maxSide: number = Math.max(this.w, this.h);
@@ -57,25 +63,29 @@ export struct AmbientBackdrop {
           colors: [['#477C9CC4', 0.0], ['#007C9CC4', 1.0]]
         })
 
-      // 中部偏左：淡紫
-      Column()
-        .width('100%')
-        .height('100%')
-        .radialGradient({
-          center: [this.cx(0.12), this.cy(0.55)],
-          radius: this.spread() * 0.95,
-          colors: [['#2EA98BC9', 0.0], ['#00A98BC9', 1.0]]
-        })
+      // 中部偏左：淡紫（低端机去掉，减少全屏混合层数）
+      if (!this.weak) {
+        Column()
+          .width('100%')
+          .height('100%')
+          .radialGradient({
+            center: [this.cx(0.12), this.cy(0.55)],
+            radius: this.spread() * 0.95,
+            colors: [['#2EA98BC9', 0.0], ['#00A98BC9', 1.0]]
+          })
+      }
 
-      // 右下：暖沙
-      Column()
-        .width('100%')
-        .height('100%')
-        .radialGradient({
-          center: [this.cx(0.85), this.cy(0.95)],
-          radius: this.spread(),
-          colors: [['#40D9B489', 0.0], ['#00D9B489', 1.0]]
-        })
+      // 右下：暖沙（低端机去掉，减少全屏混合层数）
+      if (!this.weak) {
+        Column()
+          .width('100%')
+          .height('100%')
+          .radialGradient({
+            center: [this.cx(0.85), this.cy(0.95)],
+            radius: this.spread(),
+            colors: [['#40D9B489', 0.0], ['#00D9B489', 1.0]]
+          })
+      }
     }
     .width('100%')
     .height('100%')

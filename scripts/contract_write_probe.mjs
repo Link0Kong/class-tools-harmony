@@ -10,7 +10,7 @@ import { dirname, join } from 'node:path';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const gradleProps = join(here, '..', '..', 'android-class-tools', 'gradle.properties');
-const REST = 'https://tool-d4gosudok46e0e081.api.tcloudbasegateway.com/v1/rdb/rest/';
+const REST = 'https://tool.furina.fun/v1/rdb/rest/';
 const TEST_SID = '3260799999';
 const TEST_NAME = '测试账号';
 

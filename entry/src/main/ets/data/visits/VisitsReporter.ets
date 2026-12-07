@@ -1,4 +1,4 @@
-﻿import { Api } from '../net/Api';
+import { Api } from '../net/Api';
 import { ApiResult } from '../net/ApiResult';
 import { Blob } from '../sync/JsonBlob';
 import { AppGlobal } from '../../app/AppGlobal';
@@ -69,7 +69,7 @@ export class PreferencesVisitsStore implements VisitsStore {
       return '';
     }
     try {
-      return store.getSync('slot_' + sid, '') as string;
+      return await store.get('slot_' + sid, '') as string;
     } catch (e) {
       return '';
     }
@@ -81,7 +81,7 @@ export class PreferencesVisitsStore implements VisitsStore {
       return;
     }
     try {
-      store.putSync('slot_' + sid, slot);
+      await store.put('slot_' + sid, slot);
       await store.flush();
     } catch (e) {
       Log.w(TAG, '写入 visits slot 失败');
@@ -94,12 +94,12 @@ export class PreferencesVisitsStore implements VisitsStore {
       return 'unknown0000000000';
     }
     try {
-      const existing: string = store.getSync(KEY_DID, '') as string;
+      const existing: string = await store.get(KEY_DID, '') as string;
       if (existing.length >= 8) {
         return existing;
       }
       const generated: string = randomHex16();
-      store.putSync(KEY_DID, generated);
+      await store.put(KEY_DID, generated);
       await store.flush();
       return generated;
     } catch (e) {

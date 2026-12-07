@@ -28,6 +28,7 @@ interface ReadingRecord {
 
 export class HomeContextRepository {
   private static regionsCache?: HomeRegion[];
+  private static regionsLoad: Promise<HomeRegion[]> | undefined = undefined;
   private static weatherCache = new Map<string, WeatherAttempt>();
   private static weatherRequests = new Map<string, Promise<HomeWeather | undefined>>();
   private static batch: HomePhraseBatch | undefined = undefined;
@@ -39,29 +40,74 @@ export class HomeContextRepository {
   private static writes: Promise<void> = Promise.resolve();
   private static historyMigration?: Promise<void>;
 
-  static regions(): HomeRegion[] {
-    if (HomeContextRepository.regionsCache) return HomeContextRepository.regionsCache;
+  /**
+   * 异步加载地名表（181KB rawfile）。
+   *
+   * 冷启动不再在主线程 `getRawFileContentSync` + 解析 3302 行：首页先把默认地区渲染出来，
+   * 地名表在后台异步读取，就绪后再补上用户选择的地区（搜索面板会等这一步）。
+   */
+  static regionsAsync(): Promise<HomeRegion[]> {
+    const cached: HomeRegion[] | undefined = HomeContextRepository.regionsCache;
+    if (cached !== undefined) {
+      return Promise.resolve(cached);
+    }
+    const pending: Promise<HomeRegion[]> | undefined = HomeContextRepository.regionsLoad;
+    if (pending !== undefined) {
+      return pending;
+    }
+    const loading: Promise<HomeRegion[]> = HomeContextRepository.loadRegions();
+    HomeContextRepository.regionsLoad = loading;
+    return loading;
+  }
+
+  private static async loadRegions(): Promise<HomeRegion[]> {
     const list: HomeRegion[] = [HOME_DEFAULT_REGION];
     try {
-      const bytes = AppGlobal.context?.resourceManager.getRawFileContentSync('home_regions.tsv');
-      if (bytes) {
-        const raw = util.TextDecoder.create('utf-8').decodeToString(bytes);
-        for (const line of raw.split('\n')) {
-          const fields = line.split('\t');
-          if (fields.length === 5 && /^[0-9]{1,12}$/.test(fields[0])) {
-            const label = fields[2].length ? fields[2] + ' · ' + fields[1] : fields[1];
-            list.push(new HomeRegion(fields[0], label, fields[2]));
+      const context = AppGlobal.context;
+      if (context !== undefined) {
+        const bytes = await context.resourceManager.getRawFileContent('home_regions.tsv');
+        if (bytes !== undefined && bytes !== null) {
+          const raw = util.TextDecoder.create('utf-8').decodeToString(bytes);
+          for (const line of raw.split('\n')) {
+            const fields = line.split('\t');
+            if (fields.length === 5 && /^[0-9]{1,12}$/.test(fields[0])) {
+              const label = fields[2].length ? fields[2] + ' · ' + fields[1] : fields[1];
+              list.push(new HomeRegion(fields[0], label, fields[2]));
+            }
           }
+          HomeContextRepository.regionsCache = list;
         }
       }
-    } catch (_) {}
-    if (AppGlobal.context) HomeContextRepository.regionsCache = list;
+    } catch (_) {
+      // 读取失败时保持默认地区可用
+    } finally {
+      HomeContextRepository.regionsLoad = undefined;
+    }
     return list;
+  }
+
+  /** 同步取已缓存的地名表；未加载时返回默认地区并触发后台加载（避免阻塞主线程）。 */
+  static regions(): HomeRegion[] {
+    const cached: HomeRegion[] | undefined = HomeContextRepository.regionsCache;
+    if (cached !== undefined) {
+      return cached;
+    }
+    if (AppGlobal.context !== undefined) {
+      HomeContextRepository.regionsAsync();
+    }
+    return [HOME_DEFAULT_REGION];
   }
 
   static region(id: string): HomeRegion {
     if (id === HOME_DEFAULT_REGION.id) return HOME_DEFAULT_REGION;
-    return HomeContextRepository.regions().find((region: HomeRegion) => region.id === id) ?? HOME_DEFAULT_REGION;
+    const cached: HomeRegion[] | undefined = HomeContextRepository.regionsCache;
+    if (cached === undefined) {
+      if (AppGlobal.context !== undefined) {
+        HomeContextRepository.regionsAsync();
+      }
+      return HOME_DEFAULT_REGION;
+    }
+    return cached.find((region: HomeRegion) => region.id === id) ?? HOME_DEFAULT_REGION;
   }
 
   private static async store(): Promise<preferences.Preferences | undefined> {

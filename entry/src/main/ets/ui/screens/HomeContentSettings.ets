@@ -10,10 +10,17 @@ export struct HomeContentSettings {
   @State private loading: boolean = true;
   @State private picking: boolean = false;
   @State private query: string = '';
+  @State private regionReady: boolean = false;
   private sid: string = '';
 
   aboutToAppear(): void {
     this.sid = Services.currentSid;
+    // 地名表异步加载：就绪后只重绘地区面板，不阻塞设置面板首帧
+    HomeContextRepository.regionsAsync().then(() => {
+      if (Services.currentSid === this.sid) {
+        this.regionReady = true;
+      }
+    });
     HomeContextRepository.settings(this.sid).then((value: HomeAppearance) => {
       if (Services.currentSid === this.sid) {
         this.choice = value;
@@ -57,22 +64,26 @@ export struct HomeContentSettings {
 
   @Builder
   regionsPanel() {
-    TextInput({ placeholder: '搜索城市或区县', text: this.query })
-      .constraintSize({ minHeight: 48 }).width('100%')
-      .onChange((value: string) => { this.query = value.slice(0, 40); })
-    Button('恢复默认 · 福州市闽侯县').constraintSize({ minHeight: 48 }).width('100%')
-      .onClick(() => { this.select(HOME_DEFAULT_REGION.id); })
-    if (this.results().length === 0) {
-      Text('没有匹配的市县').fontSize(Tokens.F_BODY).fontColor(Tokens.TEXT_SECONDARY)
+    if (!this.regionReady) {
+      Text('正在载入地名…').fontSize(Tokens.F_BODY).fontColor(Tokens.TEXT_SECONDARY)
+    } else {
+      TextInput({ placeholder: '搜索城市或区县', text: this.query })
+        .constraintSize({ minHeight: 48 }).width('100%')
+        .onChange((value: string) => { this.query = value.slice(0, 40); })
+      Button('恢复默认 · 福州市闽侯县').constraintSize({ minHeight: 48 }).width('100%')
+        .onClick(() => { this.select(HOME_DEFAULT_REGION.id); })
+      if (this.results().length === 0) {
+        Text('没有匹配的市县').fontSize(Tokens.F_BODY).fontColor(Tokens.TEXT_SECONDARY)
+      }
+      ForEach(this.results(), (region: HomeRegion) => {
+        Button(region.label).type(ButtonType.Normal).width('100%').constraintSize({ minHeight: 48 })
+          .fontColor(Tokens.TEXT_PRIMARY).backgroundColor(region.id === this.choice.regionId ? Tokens.TINT_TEAL : Color.Transparent)
+          .onClick(() => { this.select(region.id); })
+      }, (region: HomeRegion) => region.id)
+      Text('地名资料来自 GeoNames（CC BY 4.0）').fontSize(Tokens.F_CAPTION).fontColor(Tokens.TEXT_SECONDARY)
+      Button('返回首页内容').constraintSize({ minHeight: 48 }).type(ButtonType.Normal)
+        .onClick(() => { this.picking = false; })
     }
-    ForEach(this.results(), (region: HomeRegion) => {
-      Button(region.label).type(ButtonType.Normal).width('100%').constraintSize({ minHeight: 48 })
-        .fontColor(Tokens.TEXT_PRIMARY).backgroundColor(region.id === this.choice.regionId ? Tokens.TINT_TEAL : Color.Transparent)
-        .onClick(() => { this.select(region.id); })
-    }, (region: HomeRegion) => region.id)
-    Text('地名资料来自 GeoNames（CC BY 4.0）').fontSize(Tokens.F_CAPTION).fontColor(Tokens.TEXT_SECONDARY)
-    Button('返回首页内容').constraintSize({ minHeight: 48 }).type(ButtonType.Normal)
-      .onClick(() => { this.picking = false; })
   }
 
   @Builder

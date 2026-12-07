@@ -1,4 +1,4 @@
-﻿import { NoticeEntry } from '../../data/notices/NoticesRepository';
+import { NoticeEntry } from '../../data/notices/NoticesRepository';
 import { NoticeGroup, NoticeItemMeta, NoticeOccurrence, NoticeRecurrence, NoticeSegment } from '../../data/notices/NoticeModels';
 import { NoticeRecurrenceLogic, NoticeSection } from './NoticeRecurrence';
 import { NoticeStatus, NoticeStatusInfo } from './NoticeStatus';
@@ -76,7 +76,8 @@ export class NoticeCards {
   private static readonly COMPOSE_LABELS: string[] = ['原文', '图片', '附件', '收集表', '链接', '小程序', '公众号', '聊天记录'];
   private static readonly SEG_ORDER: string[] = ['时间', '地点', '对象', '内容', '报名', '截止', '要求', '联系方式', '补充'];
 
-  static build(entries: NoticeEntry[], nowMillis: number, doneKeys: string[] = []): NoticeCard[] {
+  static build(entries: NoticeEntry[], nowMillis: number, doneKeys: string[] = [],
+    donePredicate?: (key: string) => boolean): NoticeCard[] {
     const primary: NoticeCard[] = [];
     const material: NoticeCard[] = [];
     const expired: NoticeCard[] = [];
@@ -158,12 +159,17 @@ export class NoticeCards {
     for (let i = 0; i < indexed.length; i++) {
       order.set(indexed[i], i);
     }
+    // 已处理项需要参与排序：可传 doneKeys（旧调用），也可传 donePredicate 一次建成，
+    // 避免「先 build 一次拿 key、再 build 一次排序」的两次全量构建。
+    const rankOf = (card: NoticeCard): number => donePredicate !== undefined
+      ? (donePredicate(card.key) ? 9 : NoticeCards.rankOf(card, []))
+      : NoticeCards.rankOf(card, doneKeys);
     primary.sort((a: NoticeCard, b: NoticeCard) => {
-      const rank: number = NoticeCards.rankOf(a, doneKeys) - NoticeCards.rankOf(b, doneKeys);
+      const rank: number = rankOf(a) - rankOf(b);
       if (rank !== 0) {
         return rank;
       }
-      const ra: number = NoticeCards.rankOf(a, doneKeys);
+      const ra: number = rankOf(a);
       if (ra === 4) {
         const pa: number = a.pubTs;
         const pb: number = b.pubTs;

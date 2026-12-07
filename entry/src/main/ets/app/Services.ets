@@ -1,8 +1,8 @@
-﻿import { AppGlobal } from './AppGlobal';
+import { AppGlobal } from './AppGlobal';
 import { AuthRepository } from '../data/auth/AuthRepository';
 import { HttpClient } from '../data/net/HttpClient';
 import { SessionStore } from '../data/session/SessionStore';
-import { UserdataRepository } from '../data/sync/UserdataRepository';
+import { UserdataPullResult, UserdataRepository } from '../data/sync/UserdataRepository';
 import { FileUserdataLocalStore } from '../data/sync/UserdataLocalStore';
 import { MarksRepository, FileMarksLocalStore } from '../data/marks/MarksRepository';
 import { ClassMembersRepository, FileClassMemberCache } from '../data/member/ClassMembersRepository';
@@ -118,8 +118,12 @@ export class Services {
   static async loadTimetableForView(force: boolean): Promise<TtResult> {
     if (force) {
       const userdata = Services.userdata;
-      await userdata.pull(true);
+      // 课表刷新与 userdata 拉取并行：两者互不依赖，避免刷新多等一轮全量 userdata 往返
+      const pull: Promise<UserdataPullResult> = userdata.pull(true);
+      const timetable: Promise<TtResult> = Services.timetable.load(true);
+      await pull;
       if (userdata !== Services.userdata) return new TtResult(false, undefined, false, TtSource.PUBLIC, '身份已切换');
+      return await timetable;
     }
     return Services.timetable.load(force);
   }

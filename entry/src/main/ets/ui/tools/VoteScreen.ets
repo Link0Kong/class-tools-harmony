@@ -108,12 +108,30 @@ export struct VoteScreen {
     if (this.targetId) this.openDetail(this.targetId);
     this.timerId = setInterval(() => {
       this.tickCount += 1;
-      this.now = this.clockNow();
-      this.updateVoteActivity();
+      // 只在「显示文案会变化」时写 @State：剩余 > 1h 时按分钟刷新，
+      // 1s 精度只在剩余不足 1 小时（倒计时显示到秒）时启用，避免整页每秒重渲染。
+      const next: number = this.clockNow();
+      if (this.clockWriteNeeded(next)) {
+        this.now = next;
+        this.updateVoteActivity();
+      }
       if (this.detailOpen && this.tickCount % 15 === 0) {
         this.silentRefreshDetail();
       }
     }, 1000);
+  }
+
+  private clockWriteNeeded(next: number): boolean {
+    if (this.now <= 0) {
+      return true;
+    }
+    if (this.activePoll && this.detail.poll.id === this.activePoll) {
+      const remaining: number = this.detail.poll.deadline - next;
+      if (remaining > 0 && remaining < 60 * 60 * 1000) {
+        return Math.floor(next / 1000) !== Math.floor(this.now / 1000);
+      }
+    }
+    return Math.floor(next / 60000) !== Math.floor(this.now / 60000);
   }
 
   aboutToDisappear(): void {

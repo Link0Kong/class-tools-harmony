@@ -1,4 +1,4 @@
-﻿import { preferences } from '@kit.ArkData';
+import { preferences } from '@kit.ArkData';
 import { AppGlobal } from '../../app/AppGlobal';
 import { common } from '@kit.AbilityKit';
 import { Log } from '../../common/Log';
@@ -45,7 +45,7 @@ export class SessionStore {
       return undefined;
     }
     try {
-      const raw: string = store.getSync(KEY_SESSION, '') as string;
+      const raw: string = await store.get(KEY_SESSION, '') as string;
       if (raw.length === 0) {
         return undefined;
       }
@@ -62,7 +62,7 @@ export class SessionStore {
       return;
     }
     try {
-      store.putSync(KEY_SESSION, session.toJson());
+      await store.put(KEY_SESSION, session.toJson());
       await store.flush();
     } catch (e) {
       Log.e(TAG, '写入会话失败');
@@ -75,7 +75,7 @@ export class SessionStore {
       return;
     }
     try {
-      store.deleteSync(KEY_SESSION);
+      await store.delete(KEY_SESSION);
       await store.flush();
     } catch (e) {
       Log.e(TAG, '清除会话失败');

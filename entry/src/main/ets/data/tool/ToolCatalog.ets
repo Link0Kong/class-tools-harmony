@@ -75,6 +75,8 @@ export class ToolCatalog {
       ['账号访问次数与排名', '趋势 / 登录端 / 版本 / 设备分布', '账号明细可展开（不显示学号）']),
     new ToolDef('jw', '教务', AppSymbols.JW, '卡片速览 · 自动登录', ToolCatalog.BLUE, ToolCategory.STUDY,
       ['成绩 · 考试 · 选课 · 公告速览', '官方工具入口', '数据只在本机内存展示']),
+    new ToolDef('knowledge', '知识工坊', AppSymbols.JW, '知识广场 · 互动阅读', ToolCatalog.TEAL, ToolCategory.STUDY,
+      ['搜索与收藏', '互动阅读与测验', '授权创作与发布']),
     new ToolDef('map', '地图', AppSymbols.MAP, '2.5D · 楼层 · 道路导航', ToolCatalog.TEAL, ToolCategory.STUDY,
       ['校园 2.5D 地图与楼栋楼层', '按道路步行导航', '顶栏返回 / 刷新 / 浏览器降级']),
     new ToolDef('file', '文件传输', AppSymbols.FILE, '个人文件 · 班级课件', ToolCatalog.TEAL, ToolCategory.CLASS,

@@ -1,4 +1,4 @@
-﻿import { describe, it, expect } from '@ohos/hypium';
+import { describe, it, expect } from '@ohos/hypium';
 import { Breakpoints } from '../main/ets/ui/theme/Breakpoints';
 import { Tokens } from '../main/ets/ui/theme/Tokens';
 import { ToolCatalog, ToolDef } from '../main/ets/data/tool/ToolCatalog';
@@ -112,8 +112,9 @@ export default function breakpointsTest() {
       expect(ids.indexOf('map') >= 0).assertTrue();
       expect(ids.indexOf('file') >= 0).assertTrue();
       expect(ids.indexOf('stats') >= 0).assertTrue();
+      expect(ids.indexOf('knowledge') >= 0).assertTrue();
       expect(ids.indexOf('ppt')).assertEqual(-1);
-      expect(ids.length).assertEqual(16);
+      expect(ids.length).assertEqual(17);
     });
 
     it('ids_unique_and_features_present', 0, () => {

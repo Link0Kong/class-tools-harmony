@@ -1,4 +1,4 @@
-﻿/**
+/**
  * JSON 树工具（ArkTS 没有 kotlinx.serialization 的 JsonElement，用 Record<string, JsonValue> 表达）。
  *
  * 约定：
@@ -117,15 +117,13 @@ export class JsonBlob {
     if (blob === undefined) {
       return false;
     }
-    return Object.keys(blob).indexOf(key) >= 0;
+    // JSON 树来自 JSON.parse，键值不会是 undefined；直接索引即可保持 has 语义，
+    // 且避免每次取值都 Object.keys 新建数组 + 线性查找。
+    return blob[key] !== undefined;
   }
 
   static get(blob: Blob | undefined, key: string): JsonValue | undefined {
     if (blob === undefined) {
-      return undefined;
-    }
-    const keys: string[] = Object.keys(blob);
-    if (keys.indexOf(key) < 0) {
       return undefined;
     }
     return blob[key];

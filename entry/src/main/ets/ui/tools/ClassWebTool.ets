@@ -83,7 +83,8 @@ export struct ClassWebTool {
     this.progress = 0;
     this.observedTaskStamp = '';
     clearInterval(this.watchTimer);
-    this.watchTimer = setInterval(() => { this.pollEditor(); }, 2500);
+    // 编辑器协同状态轮询从 2.5s 放宽到 5s，减少 WebView 桥接与页面刷新开销
+    this.watchTimer = setInterval(() => { this.pollEditor(); }, 5000);
   }
 
   private editorBack(): void {

@@ -121,7 +121,7 @@ export struct TimetableScreen {
     this.clockTimer = setInterval(() => {
       this.now = Date.now();
       this.plan = TtCalendar.plan(this.snapshot, this.now);
-    }, 30000);
+    }, 60000);
     this.dayIdx = TtCalendar.dayIndex(new Date(Date.now()));
     this.bootView();
   }

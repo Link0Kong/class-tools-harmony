@@ -1,4 +1,4 @@
-﻿import { Tokens } from '../theme/Tokens';
+import { Tokens } from '../theme/Tokens';
 import { Motion } from '../theme/Motion';
 import display from '@ohos.display';
 
@@ -55,14 +55,14 @@ export struct BootSplash {
     }
     const ui = this.getUIContext();
     if (!this.barHandoff) {
-      ui.animateTo({ duration: 240, curve: Motion.ease() }, () => {
+      ui.animateTo({ duration: 180, curve: Motion.ease() }, () => {
         this.bgAlpha = 0;
         this.dotAlpha = 0;
         this.wordAlpha = 0;
       });
       setTimeout(() => {
         this.finish();
-      }, 260);
+      }, 200);
       return;
     }
 
@@ -70,28 +70,29 @@ export struct BootSplash {
     const targetY: number = -this.rootH * 0.411;
     const settleSpin: number = this.spin + (360 - this.spin % 360);
 
-    ui.animateTo({ duration: 120, curve: Curve.EaseOut }, () => {
+    // 退场与数据加载/骨架并行，总时长从 470ms 收到约 250ms，不再拖慢首屏可见时间
+    ui.animateTo({ duration: 100, curve: Curve.EaseOut }, () => {
       this.wordAlpha = 0;
     });
-    ui.animateTo({ duration: 120, curve: Curve.EaseOut }, () => {
+    ui.animateTo({ duration: 100, curve: Curve.EaseOut }, () => {
       this.spin = settleSpin;
     });
-    ui.animateTo({ duration: 380, delay: 120, curve: Curve.FastOutSlowIn }, () => {
+    ui.animateTo({ duration: 180, delay: 60, curve: Curve.FastOutSlowIn }, () => {
       this.travelY = targetY;
       this.gap = barW;
       this.drop = 0;
       this.dotW = barW;
       this.dotH = 3;
     });
-    ui.animateTo({ duration: 300, delay: 40, curve: Curve.EaseInOut }, () => {
+    ui.animateTo({ duration: 180, delay: 30, curve: Curve.EaseInOut }, () => {
       this.bgAlpha = 0;
     });
-    ui.animateTo({ duration: 80, delay: 380, curve: Curve.EaseIn }, () => {
+    ui.animateTo({ duration: 70, delay: 160, curve: Curve.EaseIn }, () => {
       this.dotAlpha = 0;
     });
     setTimeout(() => {
       this.finish();
-    }, 470);
+    }, 250);
   }
 
   @Builder

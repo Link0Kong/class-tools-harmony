@@ -1,4 +1,4 @@
-﻿import { Blob, JsonBlob } from './JsonBlob';
+import { Blob, JsonBlob } from './JsonBlob';
 import { UserdataV6 } from './UserdataV6';
 import { AppGlobal } from '../../app/AppGlobal';
 import { Log } from '../../common/Log';
@@ -156,6 +156,13 @@ export class InMemoryUserdataLocalStore implements UserdataLocalStore {
 export class FileUserdataLocalStore implements UserdataLocalStore {
   private directory: string = '';
   private sidProvider: () => string;
+  /**
+   * 进程内文件内容缓存：一次业务保存 / 一次 pull 会高频读同一文件，
+   * 首次读盘后常驻内存，后续读方法直接复用，避免十余次同步 IO + JSON.parse。
+   * 写方法在落盘后同步更新缓存，保证读写一致；切账号时按路径自动失效。
+   */
+  private memory: UserDataStoreFile | undefined = undefined;
+  private memoryPath: string = '';
 
   constructor(sidProvider: () => string, directory: string = '') {
     this.sidProvider = sidProvider;
@@ -192,15 +199,20 @@ export class FileUserdataLocalStore implements UserdataLocalStore {
       return {};
     }
     const path: string = this.pathFor(sid);
+    if (this.memory !== undefined && this.memoryPath === path) {
+      return this.memory;
+    }
     try {
-      if (!fs.accessSync(path)) {
-        return {};
+      let loaded: UserDataStoreFile = {};
+      if (fs.accessSync(path)) {
+        const text: string = fs.readTextSync(path);
+        if (text.length > 0) {
+          loaded = JSON.parse(text) as UserDataStoreFile;
+        }
       }
-      const text: string = fs.readTextSync(path);
-      if (text.length === 0) {
-        return {};
-      }
-      return JSON.parse(text) as UserDataStoreFile;
+      this.memory = loaded;
+      this.memoryPath = path;
+      return loaded;
     } catch (e) {
       Log.w(TAG, '读取本机 userdata 失败');
       return {};
@@ -213,15 +225,18 @@ export class FileUserdataLocalStore implements UserdataLocalStore {
     if (sid.length === 0 || dir.length === 0) {
       return;
     }
+    const path: string = this.pathFor(sid);
     try {
       if (!fs.accessSync(dir)) {
         fs.mkdirSync(dir, true);
       }
       next.v = STORE_FILE_VERSION;
-      const file = fs.openSync(this.pathFor(sid),
-        fs.OpenMode.READ_WRITE | fs.OpenMode.CREATE | fs.OpenMode.TRUNC);
+      const file = fs.openSync(path, fs.OpenMode.READ_WRITE | fs.OpenMode.CREATE | fs.OpenMode.TRUNC);
       fs.writeSync(file.fd, JSON.stringify(next));
       fs.closeSync(file);
+      // 落盘成功后再更新缓存；写失败时保留旧缓存，下次读仍以磁盘为准
+      this.memory = next;
+      this.memoryPath = path;
     } catch (e) {
       Log.w(TAG, '写入本机 userdata 失败');
     }
@@ -345,6 +360,10 @@ export class FileUserdataLocalStore implements UserdataLocalStore {
       const path: string = this.pathFor(sid);
       if (fs.accessSync(path)) {
         fs.unlinkSync(path);
+      }
+      if (this.memoryPath === path) {
+        this.memory = undefined;
+        this.memoryPath = '';
       }
     } catch (e) {
       Log.w(TAG, '清除本机 userdata 失败');

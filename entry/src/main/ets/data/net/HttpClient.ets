@@ -1,4 +1,4 @@
-﻿import { http } from '@kit.NetworkKit';
+import { http } from '@kit.NetworkKit';
 import { BusinessError } from '@kit.BasicServicesKit';
 import { CloudConfig } from '../../config/CloudConfig';
 import { Log } from '../../common/Log';
@@ -35,7 +35,7 @@ interface PostgrestErrorBody {
 }
 
 /**
- * CloudBase PostgREST 网关客户端（契约：android-class-tools/docs/BACKEND_CONTRACT.md §1）。
+ * 班级后端 PostgREST 网关客户端（契约：android-class-tools/docs/BACKEND_CONTRACT.md §1）。
  *
  * - 头：`Authorization: Bearer <publishableKey>`、`Content-Type/Accept`、`Cache-Control: no-store`，
  *   有身份时才加 `X-Class-Token`（**绝不发空 token**）。

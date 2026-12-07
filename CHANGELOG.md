@@ -1,5 +1,11 @@
 # 更新日志
 
+## 2026-11-30 · 移除 CloudBase 回滚档（源码）
+
+- `CloudConfig.ets`：REST 固定 `https://tool.furina.fun/v1/rdb/rest/`；注释说明 CloudBase 回滚档已移除，
+  `PUBLISHABLE_KEY` 仅作历史匿名 token 兼容（自建 Caddy 会剥掉 Authorization）。
+- `scripts/*.mjs` 探针地址统一改为正式域名；README 数据层描述同步更新。
+
 ## 1.0.9（1000031）
 
 - 工作台主句在重新打开应用、下拉刷新或每个十分钟刻度时更换。返回工作台和更新天气时保留当前主句。

@@ -64,6 +64,43 @@ const NT_GREY_TINT: Resource = $r('app.color.notice_neutral_tint');
 }
 
 /**
+ * LazyForEach 数据源：通知列表只在视口内构建卡片，避免一次创建数百个组件节点。
+ * 视图列表（筛选/分类/已处理状态）变化时整体 reload；卡片 key 保持稳定（card.key）。
+ */
+class NoticeCardSource implements IDataSource {
+  private items: NoticeCard[] = [];
+  private listeners: DataChangeListener[] = [];
+
+  totalCount(): number {
+    return this.items.length;
+  }
+
+  getData(index: number): NoticeCard {
+    return this.items[index];
+  }
+
+  registerDataChangeListener(listener: DataChangeListener): void {
+    if (this.listeners.indexOf(listener) < 0) {
+      this.listeners.push(listener);
+    }
+  }
+
+  unregisterDataChangeListener(listener: DataChangeListener): void {
+    const index: number = this.listeners.indexOf(listener);
+    if (index >= 0) {
+      this.listeners.splice(index, 1);
+    }
+  }
+
+  setItems(items: NoticeCard[]): void {
+    this.items = items;
+    for (let i = 0; i < this.listeners.length; i++) {
+      this.listeners[i].onDataReloaded();
+    }
+  }
+}
+
+/**
  * 通知工具：对齐「枫丹工具箱」微信小程序 pages/nt 的界面与口径。
  *
  * - 顶部简报：待处理 / 24h 截止 / 7 天内 / 长期通知 / 最新发布 五张可点数据卡；
@@ -84,9 +121,20 @@ export struct NoticeScreen {
   onOpenWeb?: () => void;
 
   @State private cards: NoticeCard[] = [];
-  @State private dataVersion: number = 0;
+  /** 主列表 / 资料 / 已过期 / 长期视图（数据变化时预计算，build 只读，避免 build 内重复全量过滤）。 */
+  @State private modeCards: NoticeCard[] = [];
+  @State private infoList: NoticeCard[] = [];
+  @State private expiredList: NoticeCard[] = [];
+  @State private ltList: NoticeCard[] = [];
+  private mainSource: NoticeCardSource = new NoticeCardSource();
+  private infoSource: NoticeCardSource = new NoticeCardSource();
+  private expiredSource: NoticeCardSource = new NoticeCardSource();
+  private ltSource: NoticeCardSource = new NoticeCardSource();
   @State private doneKeys: string[] = [];
   @State private hiddenIds: string[] = [];
+  /** 已处理 / 已隐藏的 O(1) 判定集合（与 doneKeys/hiddenIds 同步维护）。 */
+  private doneSet: Set<string> = new Set<string>();
+  private hiddenSet: Set<string> = new Set<string>();
   @State private stats: NoticeStats = new NoticeStats();
   @State private brief: NoticeCard[] = [];
   @State private categories: string[] = [];
@@ -155,46 +203,43 @@ export struct NoticeScreen {
   private applyEntries(entries: NoticeEntry[], ok: boolean): void {
     this.now = Date.now();
     const hide = HidePrefs.read(Services.userdata.currentSections());
-    const hidden: string[] = [];
+    const hiddenSet: Set<string> = new Set<string>();
     hide.ntHide.forEach((id: string) => {
+      hiddenSet.add(id);
+    });
+    this.hiddenSet = hiddenSet;
+    const hidden: string[] = [];
+    hiddenSet.forEach((id: string) => {
       hidden.push(id);
     });
     this.hiddenIds = hidden;
-    const built: NoticeCard[] = NoticeCards.build(entries, this.now);
+    const snapshot = Services.marks.marks();
+    // 已处理状态作为排序输入直接传给 build：一次构建即得最终顺序，
+    // 不再「先 build 一次找 done key、再 build 一次排序」。
+    const isDone = (key: string): boolean =>
+      snapshot.isDone(MarkKind.NT_DONE, key) || this.doneSet.has(key);
+    const built: NoticeCard[] = NoticeCards.build(entries, this.now, [], isDone);
+    const done: string[] = [];
     for (let i = 0; i < built.length; i++) {
       const card: NoticeCard = built[i];
       const entryId: string = card.entry !== undefined ? card.entry.row.id : '';
       const groupId: string = card.key.indexOf('@occ:') > 0
         ? card.key.substring(0, card.key.indexOf('@occ:')) : card.key;
-      card.hiddenLocal = hidden.indexOf(entryId) >= 0 || hidden.indexOf(groupId) >= 0;
+      card.hiddenLocal = hiddenSet.has(entryId) || hiddenSet.has(groupId);
+      if (isDone(card.key)) {
+        done.push(card.key);
+      }
     }
-    this.dataVersion = this.dataVersion + 1;
+    this.doneKeys = done;
+    this.doneSet = new Set<string>(done);
     this.categories = NoticeCards.categories(built);
     if (this.cat !== '全部' && this.categories.indexOf(this.cat) < 0) {
       this.cat = '全部';
     }
-    const done: string[] = [];
-    const snapshot = Services.marks.marks();
-    for (let i = 0; i < built.length; i++) {
-      const key: string = built[i].key;
-      if (snapshot.isDone(MarkKind.NT_DONE, key) || this.doneKeys.indexOf(key) >= 0) {
-        done.push(key);
-      }
-    }
-    this.doneKeys = done;
-    // 已处理置后需要 doneKeys 参与排序，重建一次得到最终主列表顺序
-    const sorted: NoticeCard[] = NoticeCards.build(entries, this.now, done);
-    for (let i = 0; i < sorted.length; i++) {
-      const card: NoticeCard = sorted[i];
-      const entryId: string = card.entry !== undefined ? card.entry.row.id : '';
-      const groupId: string = card.key.indexOf('@occ:') > 0
-        ? card.key.substring(0, card.key.indexOf('@occ:')) : card.key;
-      card.hiddenLocal = hidden.indexOf(entryId) >= 0 || hidden.indexOf(groupId) >= 0;
-    }
-    this.cards = sorted;
+    this.cards = built;
     if (this.noticeId && !this.receivedFocus) {
-      const target = sorted.find((card: NoticeCard) => card.key === this.noticeId) ||
-        sorted.find((card: NoticeCard) => card.entry?.row.id === this.noticeId);
+      const target = built.find((card: NoticeCard) => card.key === this.noticeId) ||
+        built.find((card: NoticeCard) => card.entry?.row.id === this.noticeId);
       if (target) {
         this.receivedFocus = true;
         this.focused = target.key;
@@ -204,10 +249,82 @@ export struct NoticeScreen {
         this.notify('这条通知已移除或当前账号不可见');
       }
     }
+    this.recomputeViews();
     this.refreshDigest();
     if (!ok) {
       this.errorMsg = this.errorMsg.length > 0 ? this.errorMsg : '通知暂时无法刷新';
     }
+  }
+
+  /** 与旧 build 内过滤逻辑同口径：数据/筛选/分类/已处理变化时一次性算出各视图列表。 */
+  private recomputeViews(): void {
+    const mode: string = this.mode();
+    const cat: string = this.cat;
+    const now: number = this.now;
+    const cards: NoticeCard[] = this.cards;
+    const main: NoticeCard[] = [];
+    const info: NoticeCard[] = [];
+    const expired: NoticeCard[] = [];
+    const longterm: NoticeCard[] = [];
+    for (let i = 0; i < cards.length; i++) {
+      const card: NoticeCard = cards[i];
+      const catOk: boolean = cat === '全部' || card.cat === cat;
+      if (mode === 'longterm') {
+        if (!card.hiddenLocal && catOk && card.definition && !card.expired) {
+          longterm.push(card);
+        }
+        continue;
+      }
+      if (card.hiddenLocal) {
+        if (mode === 'hidden' && catOk) {
+          main.push(card);
+        }
+        continue;
+      }
+      if (!catOk || mode === 'hidden') {
+        continue;
+      }
+      if (mode === 'latest') {
+        main.push(card);
+      } else if (mode === 'expired') {
+        if (card.section === NoticeSection.EXPIRED) {
+          main.push(card);
+        }
+      } else if (mode === 'active' || mode === 'pending') {
+        if (card.section === NoticeSection.PRIMARY && !card.definition && !this.doneSet.has(card.key)) {
+          main.push(card);
+        }
+      } else if (mode === 'urgent' || mode === 'week') {
+        if (card.section === NoticeSection.PRIMARY && !card.definition && !this.doneSet.has(card.key)
+          && this.inWindow(card, mode === 'urgent' ? 1 : 7)) {
+          main.push(card);
+        }
+      } else if (card.section === NoticeSection.PRIMARY && !card.definition) {
+        main.push(card);
+      }
+      if (mode === 'all' || mode === 'active') {
+        if (card.section === NoticeSection.MATERIAL && mode === 'all') {
+          info.push(card);
+        } else if (card.section === NoticeSection.EXPIRED) {
+          expired.push(card);
+        }
+      }
+    }
+    if (mode === 'latest') {
+      main.sort((a: NoticeCard, b: NoticeCard) => b.pubTs - a.pubTs);
+    } else if (mode === 'urgent' || mode === 'week') {
+      main.sort((a: NoticeCard, b: NoticeCard) => a.whenAt - b.whenAt);
+    } else if (mode === 'expired') {
+      main.sort((a: NoticeCard, b: NoticeCard) => b.sortAt - a.sortAt);
+    }
+    this.modeCards = main;
+    this.infoList = info;
+    this.expiredList = expired;
+    this.ltList = longterm;
+    this.mainSource.setItems(main);
+    this.infoSource.setItems(info);
+    this.expiredSource.setItems(expired);
+    this.ltSource.setItems(longterm);
   }
 
   private async reload(force: boolean): Promise<void> {
@@ -274,7 +391,7 @@ export struct NoticeScreen {
   }
 
   private isDone(key: string): boolean {
-    return this.doneKeys.indexOf(key) >= 0;
+    return this.doneSet.has(key);
   }
 
   private isExpanded(key: string): boolean {
@@ -296,95 +413,7 @@ export struct NoticeScreen {
     return card.whenAt - this.now <= days * 24 * 60 * 60 * 1000;
   }
 
-  private currentCards(): NoticeCard[] {
-    const mode: string = this.mode();
-    const out: NoticeCard[] = [];
-    for (let i = 0; i < this.cards.length; i++) {
-      const card: NoticeCard = this.cards[i];
-      if (mode === 'hidden') {
-        if (card.hiddenLocal && this.matchesCat(card)) {
-          out.push(card);
-        }
-        continue;
-      }
-      if (card.hiddenLocal || !this.matchesCat(card)) {
-        continue;
-      }
-      if (mode === 'longterm') {
-        continue;
-      }
-      if (mode === 'latest') {
-        out.push(card);
-      } else if (mode === 'expired') {
-        if (card.section === NoticeSection.EXPIRED) {
-          out.push(card);
-        }
-      } else if (mode === 'active' || mode === 'pending') {
-        if (card.section === NoticeSection.PRIMARY && !card.definition && !this.isDone(card.key)) {
-          out.push(card);
-        }
-      } else if (mode === 'urgent' || mode === 'week') {
-        if (card.section === NoticeSection.PRIMARY && !card.definition && !this.isDone(card.key)
-          && this.inWindow(card, mode === 'urgent' ? 1 : 7)) {
-          out.push(card);
-        }
-      } else if (card.section === NoticeSection.PRIMARY) {
-        if (!card.definition) {
-          out.push(card);
-        }
-      }
-    }
-    if (mode === 'latest') {
-      out.sort((a: NoticeCard, b: NoticeCard) => b.pubTs - a.pubTs);
-    } else if (mode === 'urgent' || mode === 'week') {
-      out.sort((a: NoticeCard, b: NoticeCard) => a.whenAt - b.whenAt);
-    } else if (mode === 'expired') {
-      out.sort((a: NoticeCard, b: NoticeCard) => b.sortAt - a.sortAt);
-    }
-    return out;
-  }
 
-  private infoCards(): NoticeCard[] {
-    const out: NoticeCard[] = [];
-    if (this.mode() !== 'all') {
-      return out;
-    }
-    for (let i = 0; i < this.cards.length; i++) {
-      const card: NoticeCard = this.cards[i];
-      if (!card.hiddenLocal && this.matchesCat(card) && card.section === NoticeSection.MATERIAL) {
-        out.push(card);
-      }
-    }
-    return out;
-  }
-
-  private expiredCards(): NoticeCard[] {
-    const out: NoticeCard[] = [];
-    if (this.mode() !== 'all' && this.mode() !== 'active') {
-      return out;
-    }
-    for (let i = 0; i < this.cards.length; i++) {
-      const card: NoticeCard = this.cards[i];
-      if (!card.hiddenLocal && this.matchesCat(card) && card.section === NoticeSection.EXPIRED) {
-        out.push(card);
-      }
-    }
-    return out;
-  }
-
-  private longtermList(): NoticeCard[] {
-    const out: NoticeCard[] = [];
-    if (this.mode() !== 'longterm') {
-      return out;
-    }
-    for (let i = 0; i < this.cards.length; i++) {
-      const card: NoticeCard = this.cards[i];
-      if (!card.hiddenLocal && this.matchesCat(card) && card.definition && !card.expired) {
-        out.push(card);
-      }
-    }
-    return out;
-  }
 
   private async addTask(card: NoticeCard): Promise<void> {
     const ok = await TaskRepository.importNotice(card.key, card.title, card.summary, card.whenAt, card.cat);
@@ -406,6 +435,8 @@ export struct NoticeScreen {
       }
     }
     this.doneKeys = copy;
+    this.doneSet = new Set<string>(copy);
+    this.recomputeViews();
     this.refreshDigest();
     const result: MarksUpdateResult = await Services.marks.setMark(MarkKind.NT_DONE, key, next);
     if (!result.ok) {
@@ -614,6 +645,7 @@ export struct NoticeScreen {
       }
     }
     this.cat = '全部';
+    this.recomputeViews();
   }
 
   private pickFilter(value: string): void {
@@ -622,6 +654,7 @@ export struct NoticeScreen {
     if (value === 'expired') {
       this.showExpired = true;
     }
+    this.recomputeViews();
   }
 
   private catBg(cls: string): Resource {
@@ -737,7 +770,7 @@ export struct NoticeScreen {
     Button(text).noticeButton()
       .backgroundColor(this.cat === value ? NT_CY_TINT : NT_CARD_SOFT)
       .fontColor(this.cat === value ? NT_CY_INK : NT_INK)
-      .onClick(() => { this.cat = value; })
+      .onClick(() => { this.cat = value; this.recomputeViews(); })
   }
 
   private statValue(key: string): string {
@@ -1463,8 +1496,9 @@ export struct NoticeScreen {
               this.filter = 'active';
               this.cardKey = '';
               this.cat = '全部';
+              this.recomputeViews();
             })
-          }, (card: NoticeCard, index: number) => 'brief_' + card.key + '_' + this.dataVersion)
+          }, (card: NoticeCard, index: number) => 'brief_' + card.key)
         }
         .width('100%')
         .margin({ top: 4 })
@@ -1555,23 +1589,26 @@ export struct NoticeScreen {
           .justifyContent(FlexAlign.Center)
         } else {
           Refresh({ refreshing: $$this.refreshing }) {
-          Scroll(this.scroller) {
-            Column() {
-              if (this.focused && this.cardByKey(this.focused)) {
-                ForEach([this.cardByKey(this.focused)!], (card: NoticeCard) => {
-                  this.noticeCard(card)
-                }, (card: NoticeCard) => card.key + '_' + this.isDone(card.key) + '_' +
-                  this.isExpanded(card.key) + '_' + card.hiddenLocal + '_' + this.dataVersion)
-              } else {
+          List({ scroller: this.scroller }) {
+            if (this.focused && this.cardByKey(this.focused)) {
+              ListItem() {
+                this.noticeCard(this.cardByKey(this.focused)!)
+              }
+            } else {
+            ListItem() {
               this.briefCard()
+            }
 
-              if (this.errorMsg.length > 0) {
+            if (this.errorMsg.length > 0) {
+              ListItem() {
                 Row({ space: Tokens.GAP_SM }) {
                   Text(this.errorMsg).fontSize(Tokens.F_LABEL).fontColor(NT_ROSE_INK).layoutWeight(1)
                   Button('重试').noticeButton().onClick(() => { this.pullRefresh(); })
                 }.width('100%').padding(Tokens.GAP).margin({ top: Tokens.GAP }).noticeCardSurface()
               }
+            }
 
+            ListItem() {
               Column({ space: Tokens.GAP_SM }) {
                 Flex({ wrap: FlexWrap.Wrap, space: { main: LengthMetrics.vp(Tokens.GAP_SM), cross: LengthMetrics.vp(Tokens.GAP_SM) } }) {
                   this.filterChip('all', '全部')
@@ -1591,8 +1628,10 @@ export struct NoticeScreen {
               }
               .width('100%')
               .margin({ top: Tokens.GAP })
+            }
 
-              if (this.filter === 'hidden' && this.hiddenIds.length > 0) {
+            if (this.filter === 'hidden' && this.hiddenIds.length > 0) {
+              ListItem() {
                 Row() {
                   Text('已隐藏 ' + this.hiddenIds.length + ' 条（仅自己不可见）')
                     .fontSize(Tokens.F_CAPTION)
@@ -1603,10 +1642,12 @@ export struct NoticeScreen {
                 .width('100%')
                 .padding({ left: 2, right: 2, top: 4, bottom: 4 })
               }
+            }
 
-              if (this.mode() === 'longterm') {
+            if (this.mode() === 'longterm') {
+              ListItem() {
                 Row() {
-                  Text(this.longtermList().length + ' 组')
+                  Text(this.ltList.length + ' 组')
                     .fontSize(Tokens.F_CAPTION)
                     .fontWeight(FontWeight.Medium)
                     .fontColor(NT_INK_2)
@@ -1617,16 +1658,22 @@ export struct NoticeScreen {
                 }
                 .width('100%')
                 .padding({ left: 2, right: 2, top: 8, bottom: 6 })
-                if (this.longtermList().length === 0) {
+              }
+              if (this.ltList.length === 0) {
+                ListItem() {
                   this.emptyState('暂无长期安排', '长期安排到期后会自动归入已过期')
-                } else {
-                  ForEach(this.longtermList(), (card: NoticeCard, index: number) => {
-                    this.longtermRow(card)
-                  }, (card: NoticeCard, index: number) => 'lt_' + card.key + '_' + this.dataVersion)
                 }
               } else {
+                LazyForEach(this.ltSource, (card: NoticeCard) => {
+                  ListItem() {
+                    this.longtermRow(card)
+                  }
+                }, (card: NoticeCard) => card.key)
+              }
+            } else {
+              ListItem() {
                 Row() {
-                  Text(this.currentCards().length + ' 组')
+                  Text(this.modeCards.length + ' 组')
                     .fontSize(Tokens.F_CAPTION)
                     .fontWeight(FontWeight.Medium)
                     .fontColor(NT_INK_2)
@@ -1645,66 +1692,82 @@ export struct NoticeScreen {
                 }
                 .width('100%')
                 .padding({ left: 2, right: 2, top: 8, bottom: 6 })
+              }
 
-                if (this.currentCards().length > 0) {
-                  ForEach(this.currentCards(), (card: NoticeCard, index: number) => {
-                    this.noticeCard(card)
-                  }, (card: NoticeCard, index: number) => card.key + '_' + (this.isDone(card.key) ? '1' : '0')
-                    + '_' + (this.isExpanded(card.key) ? 'e' : 'c') + '_' + (card.hiddenLocal ? 'h' : 'v')
-                    + '_' + this.dataVersion)
+              LazyForEach(this.mainSource, (card: NoticeCard) => {
+                ListItem() {
+                  this.noticeCard(card)
                 }
+              }, (card: NoticeCard) => card.key)
 
-                if (this.currentCards().length === 0 && this.filter === 'hidden') {
+              if (this.modeCards.length === 0 && this.filter === 'hidden') {
+                ListItem() {
                   this.emptyState('没有已隐藏通知', '隐藏的通知会出现在这里，可恢复')
-                } else if (this.currentCards().length === 0 && this.filter === 'expired') {
+                }
+              } else if (this.modeCards.length === 0 && this.filter === 'expired') {
+                ListItem() {
                   this.emptyState('没有已过期通知', '换个筛选看看')
-                } else if (this.currentCards().length === 0 && this.mode() === 'latest') {
-                  this.emptyState('暂无通知', '刷新试试')
-                } else if (this.currentCards().length === 0 && this.mode() === 'urgent') {
-                  this.emptyState('24 小时内没有待处理', '看看全部或 7 天内')
-                } else if (this.currentCards().length === 0 && this.mode() === 'week') {
-                  this.emptyState('7 天内没有待处理', '看看全部待处理')
-                } else if (this.currentCards().length === 0 && this.filter === 'active') {
-                  this.emptyState('没有待处理通知', '看看全部或已过期')
-                } else if (this.currentCards().length === 0 && this.filter === 'all') {
+                }
+              } else if (this.modeCards.length === 0 && this.mode() === 'latest') {
+                ListItem() {
                   this.emptyState('暂无通知', '刷新试试')
                 }
+              } else if (this.modeCards.length === 0 && this.mode() === 'urgent') {
+                ListItem() {
+                  this.emptyState('24 小时内没有待处理', '看看全部或 7 天内')
+                }
+              } else if (this.modeCards.length === 0 && this.mode() === 'week') {
+                ListItem() {
+                  this.emptyState('7 天内没有待处理', '看看全部待处理')
+                }
+              } else if (this.modeCards.length === 0 && this.filter === 'active') {
+                ListItem() {
+                  this.emptyState('没有待处理通知', '看看全部或已过期')
+                }
+              } else if (this.modeCards.length === 0 && this.filter === 'all') {
+                ListItem() {
+                  this.emptyState('暂无通知', '刷新试试')
+                }
+              }
 
-                if (this.mode() === 'all' && this.infoCards().length > 0) {
-                  this.sectionHeader('资料 / 无时间', this.infoCards().length, true, this.showInfo, () => {
+              if (this.mode() === 'all' && this.infoList.length > 0) {
+                ListItem() {
+                  this.sectionHeader('资料 / 无时间', this.infoList.length, true, this.showInfo, () => {
                     this.showInfo = !this.showInfo;
                   })
-                  if (this.showInfo) {
-                    ForEach(this.infoCards(), (card: NoticeCard, index: number) => {
-                      this.noticeCard(card)
-                    }, (card: NoticeCard, index: number) => 'info_' + card.key + '_' + (this.isDone(card.key) ? '1' : '0')
-                      + '_' + (this.isExpanded(card.key) ? 'e' : 'c') + '_' + this.dataVersion)
-                  }
                 }
+                if (this.showInfo) {
+                  LazyForEach(this.infoSource, (card: NoticeCard) => {
+                    ListItem() {
+                      this.noticeCard(card)
+                    }
+                  }, (card: NoticeCard) => card.key)
+                }
+              }
 
-                if (this.expiredCards().length > 0) {
-                  this.sectionHeader('已过期', this.expiredCards().length, true, this.showExpired, () => {
+              if (this.expiredList.length > 0) {
+                ListItem() {
+                  this.sectionHeader('已过期', this.expiredList.length, true, this.showExpired, () => {
                     this.showExpired = !this.showExpired;
                   })
-                  if (this.showExpired) {
-                    ForEach(this.expiredCards(), (card: NoticeCard, index: number) => {
+                }
+                if (this.showExpired) {
+                  LazyForEach(this.expiredSource, (card: NoticeCard) => {
+                    ListItem() {
                       this.noticeCard(card)
-                    }, (card: NoticeCard, index: number) => 'exp_' + card.key + '_' + (this.isExpanded(card.key) ? 'e' : 'c')
-                      + '_' + this.dataVersion)
-                  }
+                    }
+                  }, (card: NoticeCard) => card.key)
                 }
               }
-
-              }
             }
-            .width('100%')
-            .constraintSize({ maxWidth: 820 })
-            .padding({ left: PageInsets.HORIZONTAL, right: PageInsets.HORIZONTAL,
-              top: Tokens.SPACE_8, bottom: Tokens.SPACE_24 })
+
+            }
           }
           .width('100%')
           .height('100%')
-          .align(Alignment.Top)
+          .constraintSize({ maxWidth: 820 })
+          .padding({ left: PageInsets.HORIZONTAL, right: PageInsets.HORIZONTAL,
+            top: Tokens.SPACE_8, bottom: Tokens.SPACE_24 })
           .scrollBar(BarState.Off)
           .onDidScroll(() => {
             const next = Math.min(1, Math.max(0, this.scroller.currentOffset().yOffset / 56));

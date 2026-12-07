@@ -128,14 +128,14 @@ export class AppPush {
   private static async install(token: string, sid: string, seq: number, userdata: UserdataRepository): Promise<boolean> {
     const ctx = AppGlobal.context;
     if (!ctx || !token || !sid || !AppPush.current(userdata, seq)) return false;
-    const store = preferences.getPreferencesSync(ctx, { name: 'push_device_registration' });
-    const old = store.getSync(sid, '') as string;
+    const store = await preferences.getPreferences(ctx, { name: 'push_device_registration' });
+    const old = await store.get(sid, '') as string;
     const body: Blob = { 'sid': sid, 'provider': 'harmony', 'token': token, 'device': deviceInfo.productModel,
       'app_version': CloudConfig.APP_VERSION, 'updated_at': new Date().toISOString() };
     const result = await Services.api.post('push_tokens?on_conflict=provider,token', JSON.stringify(body),
       'resolution=merge-duplicates,return=minimal');
     if (result.ok) {
-      store.putSync(sid, token);
+      await store.put(sid, token);
       await store.flush();
       if (old && old !== token && AppPush.current(userdata, seq)) await AppPush.removeRegistration(sid, old);
     }
@@ -167,10 +167,10 @@ export class AppPush {
     if (!sid || !ctx) return;
     await AppPush.queue.run<void>(async () => {
       try {
-        const store = preferences.getPreferencesSync(ctx, { name: 'push_device_registration' });
-        const token = store.getSync(sid, '') as string;
+        const store = await preferences.getPreferences(ctx, { name: 'push_device_registration' });
+        const token = await store.get(sid, '') as string;
         if (clearRemote && Services.currentSid === sid && await AppPush.removeRegistration(sid, token)) {
-          store.deleteSync(sid);
+          await store.delete(sid);
           await store.flush();
         }
         await pushService.deleteToken();

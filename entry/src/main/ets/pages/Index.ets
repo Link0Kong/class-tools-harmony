@@ -77,15 +77,7 @@ struct Index {
   }
 
   private async bootstrap(): Promise<void> {
-    const started: number = Date.now();
     const saved: Session | undefined = await Services.sessionStore.load();
-    // 冷启动仅保留短暂衔接，加载动画期间不空等
-    const wait: number = 260 - (Date.now() - started);
-    if (wait > 0) {
-      await new Promise<void>((resolve: () => void) => {
-        setTimeout(resolve, wait);
-      });
-    }
     if (saved !== undefined && saved.isLikelyValid(Date.now())) {
       Log.i(TAG, '已恢复本机会话，直接进入');
       await this.enterApp(saved);
@@ -131,30 +123,40 @@ struct Index {
     Services.currentToken = session.token;
     Services.currentIsAdmin = session.isAdmin;
     // 先恢复本机偏好（离线/未同步时 UI 也看到上次设置），再后台拉云端
-    // 两份本机缓存互不依赖，并行读取，缩短冷启动首帧等待
-    await Promise.all([userdata.hydrateFromLocal(), Services.notices.hydrate()]);
+    // userdata 本机缓存是首页卡片/快捷入口的前置条件；通知缓存解析（约 0.3MB）放后台，
+    // 不阻塞 splash 退场，HomeScreen 的通知加载会复用同一次 hydrate。
+    Services.notices.hydrate().catch(() => {
+      Log.w(TAG, '通知缓存恢复未完成');
+    });
+    await userdata.hydrateFromLocal();
     if (this.session !== session) return;
     this.applySections(userdata.currentSections());
     DeskForms.sessionChanged(session.sid);
     TaskRepository.load(true).then(() => DeskForms.refresh());
-    this.syncNow();
+    this.syncNow(true);
     this.appReady = true;
     this.consumeLaunch();
     if (this.wearable) {
       this.homeMounted = true;
     }
     this.maybeLeaveSplash();
+    // 首屏兜底：正常由 HomeScreen.onHomeReady / 骨架结束时触发，这里只防弱网白屏；
+    // 原 900ms 兜底会让首屏至少多等约 0.9s，降到 200ms 只保留异常保护。
     setTimeout(() => {
       this.homeMounted = true;
       this.maybeLeaveSplash();
-    }, 900);
+    }, 200);
     // 用户偏好恢复后再申请通知权限/续订 token，避免启动早期写入被 hydrate 覆盖
     NotifyCenter.currentSettings().then((settings) => {
       if (this.session === session) NotifyWork.configure(settings.master);
     });
-    AppPush.syncOnLaunch();
-    NotifyCenter.syncAll();
-    Services.visits.reportOnce();
+    // 非首屏必需的启动请求推迟到首帧之后，避免与 userdata/通知等关键请求抢带宽与主线程
+    setTimeout(() => {
+      if (this.session !== session) return;
+      AppPush.syncOnLaunch();
+      NotifyCenter.syncAll();
+      Services.visits.reportOnce();
+    }, 800);
     setTimeout(() => {
       AppUpdate.check(false);
     }, 2000);
@@ -201,15 +203,24 @@ struct Index {
     await Services.userdata.updateCurrent(next);
   }
 
-  private async syncNow(): Promise<void> {
+  private async syncNow(initial: boolean = false): Promise<void> {
     const session = this.session;
     if (!session) {
       return;
     }
     this.syncState = '同步中';
-    // 名单/班级信息与 userdata 拉取并行，不阻塞首页
-    Services.members.load(false);
-    Services.league.load(false);
+    // 首屏只保 userdata 关键拉取；名单/班级信息延后到首帧后加载（工具页按需也会触发）
+    if (initial) {
+      setTimeout(() => {
+        if (session === this.session) {
+          Services.members.load(false);
+          Services.league.load(false);
+        }
+      }, 1200);
+    } else {
+      Services.members.load(false);
+      Services.league.load(false);
+    }
     const pull: UserdataPullResult = await Services.userdata.pull(false);
     if (session !== this.session) return;
     if (!pull.ok()) {

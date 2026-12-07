@@ -58,6 +58,11 @@
                 "scheme": "https",
                 "host": "tool.furina.fun",
                 "path": "/l/task-share"
+              },
+              {
+                "scheme": "https",
+                "host": "tool.furina.fun",
+                "path": "/knowledge/"
               }
             ],
             "domainVerify": true

@@ -11,6 +11,7 @@ import { DrawScreen } from './DrawScreen';
 import { GroupScreen } from './GroupScreen';
 import { FitScreen } from './FitScreen';
 import { ClassWebTool } from './ClassWebTool';
+import { KnowledgeScreen } from './KnowledgeScreen';
 import { TimetableScreen } from './TimetableScreen';
 import { PowerScreen } from './PowerScreen';
 import { WaterScreen } from './WaterScreen';
@@ -166,6 +167,8 @@ export struct ToolScreen {
           this.onClose();
         }
       })
+    } else if (this.toolId === 'knowledge') {
+      KnowledgeScreen({ onClose: this.onClose, query: this.launch.knowledgeQuery })
     } else if (this.toolId === 'map') {
       MapScreen({
         onClose: () => {

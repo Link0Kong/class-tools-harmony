@@ -38,6 +38,7 @@ export class ToolLaunch {
   noticeId: string = '';
   taskShareUrl: string = '';
   verifyLink: string = '';
+  knowledgeQuery: string = '';
 
   constructor(toolId: string) {
     this.toolId = toolId;
@@ -83,6 +84,18 @@ export class ToolLaunch {
 
   /** 统一内容链接解析（严格白名单：scheme/host/路径/ID 规则与四端用例一致）。 */
   private static parseContentLink(uri: string): ToolLaunch | undefined {
+    if (uri.length <= 1200 && /^https:\/\/tool\.furina\.fun\/knowledge\/(?:[?#]|$)/.test(uri)) {
+      const launch = new ToolLaunch('knowledge');
+      const query = uri.split('#')[0].split('?')[1] || '';
+      let article: string = '', share: string = '';
+      for (const pair of query.split('&')) {
+        const kv = pair.split('=');
+        if (kv[0] === 'article' && /^[A-Za-z0-9_-]{1,100}$/.test(kv[1] || '')) article = kv[1];
+        if (kv[0] === 'share' && /^[A-Za-z0-9_-]{1,200}$/.test(kv[1] || '')) share = kv[1];
+      }
+      if (article) launch.knowledgeQuery = '&article=' + article + (share ? '&share=' + share : '');
+      return launch;
+    }
     if (uri.length > 2048 || !uri.startsWith('https://tool.furina.fun/l/')) return undefined;
     const hashAt: number = uri.indexOf('#');
     const beforeHash: string = hashAt >= 0 ? uri.substring(0, hashAt) : uri;
