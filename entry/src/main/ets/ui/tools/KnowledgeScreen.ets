@@ -3,16 +3,20 @@ import { AppGlobal } from '../../app/AppGlobal';
 import { Services } from '../../app/Services';
 import { PageHeader } from '../components/PageHeader';
 import { Tokens } from '../theme/Tokens';
+import { NativeShare, ShareResult } from '../../features/share/NativeShare';
+import { showFeedback } from '../components/AppFeedback';
 
 const ORIGIN: string = 'https://tool.furina.fun';
 const START: string = ORIGIN + '/knowledge/?native=1';
 const TRUSTED = /^https:\/\/tool\.furina\.fun\/knowledge\/(?:[?#][^\s]*)?$/;
 interface KnowledgeIdentity { sid: string; token: string }
-interface KnowledgeMessage { type: string; session: KnowledgeIdentity; theme: string }
+interface KnowledgeMessage { type: string; session: KnowledgeIdentity; theme: string; accent: string; fontScale: number }
 
 @Component
 export struct KnowledgeScreen {
   @Prop query: string = '';
+  @StorageProp('immersiveToolDark') @Watch('appearanceChanged') private darkMode: boolean = false;
+  @StorageProp('systemFontScale') @Watch('appearanceChanged') private fontScale: number = 1;
   onClose: () => void = () => {};
   @State private error: string = '';
   @State private progress: number = 0;
@@ -25,6 +29,23 @@ export struct KnowledgeScreen {
     } catch (_) {}
     return false;
   };
+
+  private appearanceChanged(): void {
+    if (!this.active || this.fail) return;
+    this.sendSession(this.controller.getUrl()).catch(() => {});
+  }
+
+  private share(): void {
+    let url: string = START + this.query;
+    try {
+      const current: string = this.controller.getUrl();
+      if (TRUSTED.test(current)) url = current;
+    } catch (_) {}
+    NativeShare.shareLink(url, '知识工坊 · 班级知识文章', '打开后可查看正文、图表与互动实验')
+      .then((result: ShareResult) => {
+        if (!result.ok) showFeedback(this.getUIContext(), result.message);
+      });
+  }
 
   aboutToAppear(): void { this.active = true; AppGlobal.toolBack = this.back; }
   aboutToDisappear(): void {
@@ -40,13 +61,21 @@ export struct KnowledgeScreen {
         this.error = '请重新验证班级身份'; return;
       }
       const message: KnowledgeMessage = { type: 'ct-native-session',
-        session: { sid: identity.sid, token: identity.token }, theme: 'system' };
+        session: { sid: identity.sid, token: identity.token },
+        theme: this.darkMode ? 'dark' : 'light',
+        accent: Tokens.MIST_TEAL,
+        fontScale: this.fontScale > 0 ? this.fontScale : 1 };
       this.controller.postMessage(JSON.stringify(message), [], ORIGIN);
     } catch (_) { if (this.active) this.error = '无法载入班级会话，请重试'; }
   }
 
   build() {
-    PageHeader({ title: '知识工坊', onBack: () => { if (!this.back()) this.onClose(); } }) {
+    PageHeader({
+      title: '知识工坊',
+      actionText: '分享',
+      onAction: () => this.share(),
+      onBack: () => { if (!this.back()) this.onClose(); }
+    }) {
       Stack() {
         Web({ src: START + this.query, controller: this.controller })
           .javaScriptAccess(true).domStorageAccess(true).fileAccess(false).geolocationAccess(false)

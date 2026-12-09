@@ -14,6 +14,8 @@ const DOMAIN: number = 0x1001;
 const TAG: string = 'EntryAbility';
 
 export default class EntryAbility extends UIAbility {
+  private mainWindow: window.Window | undefined = undefined;
+
   onCreate(want: Want, launchParam: AbilityConstant.LaunchParam): void {
     // 数据层（preferences 等）依赖 UIAbilityContext，进程内只注入一次。
     AppGlobal.context = this.context;
@@ -29,12 +31,29 @@ export default class EntryAbility extends UIAbility {
 
   onConfigurationUpdate(config: Configuration): void {
     this.syncToolColorMode(config);
+    if (this.mainWindow !== undefined) {
+      this.applySystemBars(this.mainWindow, AppStorage.get<boolean>('immersiveToolDark') ?? false);
+    }
   }
 
   private syncToolColorMode(config: Configuration): void {
     if (config.colorMode !== undefined) {
       AppStorage.setOrCreate<boolean>('immersiveToolDark', config.colorMode === ConfigurationConstant.ColorMode.COLOR_MODE_DARK);
     }
+    if (config.fontSizeScale !== undefined && config.fontSizeScale > 0) {
+      AppStorage.setOrCreate<number>('systemFontScale', config.fontSizeScale);
+    }
+  }
+
+  private applySystemBars(win: window.Window, dark: boolean): void {
+    try {
+      win.setWindowSystemBarProperties({
+        statusBarColor: '#00000000',
+        navigationBarColor: '#00000000',
+        statusBarContentColor: dark ? '#FFFFFFFF' : '#FF000000',
+        navigationBarContentColor: dark ? '#FFFFFFFF' : '#FF000000'
+      });
+    } catch (_) {}
   }
 
   onDestroy(): void {
@@ -49,13 +68,9 @@ export default class EntryAbility extends UIAbility {
     // 全屏布局：让页面背景与内容延伸到手势条区域，去掉底部系统留白。
     try {
       const win: window.Window = windowStage.getMainWindowSync();
+      this.mainWindow = win;
       win.setWindowLayoutFullScreen(true);
-      win.setWindowSystemBarProperties({
-        statusBarColor: '#00000000',
-        navigationBarColor: '#00000000',
-        statusBarContentColor: '#FF000000',
-        navigationBarContentColor: '#FF000000'
-      });
+      this.applySystemBars(win, AppStorage.get<boolean>('immersiveToolDark') ?? false);
     } catch (e) {
       hilog.error(DOMAIN, TAG, 'setWindowLayoutFullScreen failed');
     }
@@ -77,6 +92,7 @@ export default class EntryAbility extends UIAbility {
   }
 
   onWindowStageDestroy(): void {
+    this.mainWindow = undefined;
     Log.i(TAG, 'onWindowStageDestroy');
   }
 
