@@ -5,6 +5,7 @@ import { Services } from '../../app/Services';
 import { AppGlobal } from '../../app/AppGlobal';
 import { Session } from '../../data/session/Session';
 import { PageHeader } from '../components/PageHeader';
+import { Immersive } from '../theme/Immersive';
 import { Tokens } from '../theme/Tokens';
 import { TaskScreen } from './TaskScreen';
 import { TaskRepository } from '../../data/tasks/TaskRepository';
@@ -178,6 +179,21 @@ export struct ClassWebTool {
     else this.controller.loadUrl(this.pageUrl());
   }
 
+  private confirmWebAction(event: OnConfirmEvent): boolean {
+    if (!this.active || (event.url !== SITE && !event.url.startsWith(SITE + '/'))) {
+      event.result.handleCancel();
+      return true;
+    }
+    const cancel = (): void => { event.result.handleCancel(); };
+    this.getUIContext().showAlertDialog({
+      title: '确认操作', message: event.message,
+      primaryButton: { value: '取消', action: cancel },
+      secondaryButton: { value: '确定', action: () => { event.result.handleConfirm(); } },
+      cancel: cancel, systemMaterial: Immersive.dialogMaterial()
+    });
+    return true;
+  }
+
   build() {
     if (this.sourceNotice) {
       NoticeScreen({ noticeId: this.sourceNotice, onClose: () => { this.sourceNotice = ''; } })
@@ -216,6 +232,7 @@ export struct ClassWebTool {
               .fileAccess(false)
               .onControllerAttached(() => { this.bindDownloads(); })
               .onShowFileSelector((event: OnShowFileSelectorEvent) => { this.chooseFiles(event); return true; })
+              .onConfirm((event: OnConfirmEvent) => this.confirmWebAction(event))
               .onLoadIntercept((event: OnLoadInterceptEvent) => this.allowNavigation(event))
               .onPageEnd((event: OnPageEndEvent) => {
                 if (this.active && event.url.split('#')[0] === this.pageUrl()) {

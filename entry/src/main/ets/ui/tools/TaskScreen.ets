@@ -788,8 +788,12 @@ export struct TaskScreen {
     }
   }
 
+  private filteredTasks(view: TaskView): PersonalTask[] {
+    return TaskView.filter(this.personal, view.key, taskDay(new Date()), this.query);
+  }
+
   @Builder
-  categoryPage(view: TaskView, tasks: PersonalTask[]) {
+  categoryPage(view: TaskView) {
     Refresh({ refreshing: this.refreshing }) {
       List({ space: Tokens.GAP, scroller: this.scrollerForView(view.key) }) {
         if (!this.wideLayout() && view.key === 'all' && !this.searching) {
@@ -798,7 +802,7 @@ export struct TaskScreen {
         ListItem() {
           Row({ space: Tokens.GAP_SM }) {
             Column({ space: Tokens.TEXT_GAP }) {
-              Text(view.label + ' · ' + tasks.length).fontSize(Tokens.F_HEADING).fontWeight(FontWeight.Bold)
+              Text(view.label + ' · ' + this.filteredTasks(view).length).fontSize(Tokens.F_HEADING).fontWeight(FontWeight.Bold)
                 .fontColor($r('app.color.task_text'))
               if (this.syncLabel) {
                 Text(this.syncLabel).fontSize(Tokens.F_CAPTION).fontColor($r('app.color.task_muted'))
@@ -809,7 +813,7 @@ export struct TaskScreen {
             }
           }.width('100%').padding({ top: Tokens.SPACE_4 })
         }
-        if (!tasks.length) {
+        if (!this.filteredTasks(view).length) {
           ListItem() {
             Column() {
               Text(this.query.trim() ? '没有符合搜索的任务' : '暂无' + view.label + '任务')
@@ -817,7 +821,7 @@ export struct TaskScreen {
             }.width('100%').padding(Tokens.SPACE_24).taskCardSurface()
           }
         }
-        ForEach(tasks, (task: PersonalTask) => { ListItem() { this.taskCard(task) } },
+        ForEach(this.filteredTasks(view), (task: PersonalTask) => { ListItem() { this.taskCard(task) } },
           (task: PersonalTask) => task.id + JSON.stringify(task))
       }.width('100%').height('100%').padding({ left: this.paneInset(), right: this.paneInset(),
         top: Tokens.SPACE_8, bottom: Tokens.GAP }).scrollBar(BarState.Auto)
@@ -845,7 +849,7 @@ export struct TaskScreen {
         Tabs({ barPosition: BarPosition.Start, index: TaskView.index(this.views, this.activeView) }) {
           ForEach(this.views, (view: TaskView) => {
             TabContent() {
-              this.categoryPage(view, TaskView.filter(this.personal, view.key, taskDay(new Date()), this.query))
+              this.categoryPage(view)
             }.tabBar(SubTabBarStyle.of(view.label)
               .padding({ left: Tokens.SPACE_12, right: Tokens.SPACE_12, top: Tokens.SPACE_8, bottom: Tokens.SPACE_10 })
               .indicator({ color: $r('app.color.task_accent'), height: 3, borderRadius: 1.5 })

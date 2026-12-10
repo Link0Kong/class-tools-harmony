@@ -77,11 +77,13 @@ export struct PageHeader {
     Stack({ alignContent: Alignment.Center }) {
       Row({ space: Tokens.TEXT_GAP_H }) {
         Text('‹')
+          .accessibilityText('返回')
+          .accessibilityRole(AccessibilityRoleType.BACK_BUTTON)
           .fontSize(30)
           .fontWeight(FontWeight.Lighter)
           .fontColor(this.taskColors ? $r('app.color.task_text') : Tokens.TEXT_PRIMARY)
-          .width(38)
-          .height(38)
+          .width(48)
+          .height(48)
           .textAlign(TextAlign.Center)
           .onClick(() => {
             this.onBack();
@@ -97,11 +99,13 @@ export struct PageHeader {
 
         if (this.hasMenu()) {
           Text('⋯')
+            .accessibilityText('更多操作')
+            .accessibilityRole(AccessibilityRoleType.BUTTON)
             .fontSize(22)
             .fontWeight(FontWeight.Bold)
             .fontColor(this.taskColors ? $r('app.color.task_text') : Tokens.TEXT_PRIMARY)
-            .width(38)
-            .height(38)
+            .width(48)
+            .height(48)
             .textAlign(TextAlign.Center)
             .bindMenu(this.menuItems(), { systemMaterial: Immersive.dialogMaterial() })
         }
