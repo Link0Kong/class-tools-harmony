@@ -1,5 +1,6 @@
 ﻿import { Blob } from '../sync/JsonBlob';
 import { DiagCheck, DiagStatus, ServiceHealthRow } from './DiagModels';
+import { util } from '@kit.ArkTS';
 
 /** 上报节流（同指纹 10 分钟一次）。 */
 export class DiagThrottle {
@@ -9,7 +10,7 @@ export class DiagThrottle {
     if (lastAt <= 0) {
       return true;
     }
-    return nowMillis - lastAt >= DiagThrottle.WINDOW_MS;
+    return nowMillis < lastAt || nowMillis - lastAt >= DiagThrottle.WINDOW_MS;
   }
 
   /** 指纹：kind + 异常检查项 id（排序去重）。 */
@@ -18,7 +19,7 @@ export class DiagThrottle {
     for (let i = 0; i < checks.length; i++) {
       const check: DiagCheck = checks[i];
       if (check.status === DiagStatus.WARN || check.status === DiagStatus.FAIL) {
-        ids.push(check.id);
+        ids.push(check.id + ':' + check.status);
       }
     }
     ids.sort();
@@ -28,7 +29,10 @@ export class DiagThrottle {
         unique.push(ids[i]);
       }
     }
-    return unique.join('+');
+    const text: string = unique.join('+');
+    let hash: number = 5381;
+    for (let i = 0; i < text.length; i++) hash = ((hash << 5) + hash + text.charCodeAt(i)) >>> 0;
+    return 'harmony-' + hash.toString(36);
   }
 }
 
@@ -55,15 +59,16 @@ export class DiagReport {
   }
 
   /** 汇总本机检查 + 服务健康，生成本次上报行。 */
-  static buildAll(checks: DiagCheck[], healthRows: ServiceHealthRow[], nowMillis: number): Blob | undefined {
+  static buildAll(checks: DiagCheck[], healthRows: ServiceHealthRow[], nowMillis: number,
+    version: string = ''): Blob | undefined {
     const merged: DiagCheck[] = checks.concat(DiagReport.fromHealth(healthRows));
-    return DiagReport.build(merged, nowMillis);
+    return DiagReport.build(merged, nowMillis, version);
   }
 
-  static build(checks: DiagCheck[], nowMillis: number): Blob | undefined {
+  static build(checks: DiagCheck[], nowMillis: number, version: string = ''): Blob | undefined {
     const anomalies: DiagCheck[] = [];
     for (let i = 0; i < checks.length; i++) {
-      if (checks[i].shouldReport()) {
+      if (checks[i].shouldReport() && /^(svc:)?[a-z0-9_-]{1,40}$/i.test(checks[i].id)) {
         anomalies.push(checks[i]);
       }
     }
@@ -72,26 +77,23 @@ export class DiagReport {
     }
     const level: string = anomalies.some((check: DiagCheck) => check.status === DiagStatus.FAIL)
       ? 'error' : 'warn';
-    const fingerprint: string = DiagThrottle.fingerprint(checks);
-    const details: Blob = {};
-    const labels: string[] = [];
-    for (let i = 0; i < anomalies.length; i++) {
-      labels.push(anomalies[i].label);
-      const item: Blob = {};
-      item['status'] = anomalies[i].status;
-      item['value'] = anomalies[i].value;
-      item['hint'] = anomalies[i].hint;
-      details[anomalies[i].id] = item;
-    }
+    anomalies.sort((a: DiagCheck, b: DiagCheck): number =>
+      Number(b.status === DiagStatus.FAIL) - Number(a.status === DiagStatus.FAIL));
+    const selected: DiagCheck[] = anomalies.slice(0, 3);
+    const ids: string[] = selected.map((check: DiagCheck): string => check.id);
+    const fingerprint: string = DiagThrottle.fingerprint(selected);
     const row: Blob = {};
-    row['kind'] = 'diag';
+    row['id'] = 'harmony_' + util.generateRandomUUID(true);
+    row['platform'] = 'harmony';
+    row['app_ver'] = /^[\d.]+(?: \(\d+\))?$/.test(version) ? version.slice(0, 40) : '';
+    row['kind'] = 'manual';
     row['level'] = level;
     row['ts'] = nowMillis;
-    row['title'] = '设备自检异常：' + labels.join('、');
+    row['message'] = '诊断异常 · ' + ids.join('、');
     row['fingerprint'] = fingerprint;
     const detail: Blob = {};
-    detail['check'] = anomalies.length === 1 ? anomalies[0].id : 'multi';
-    detail['items'] = details;
+    detail['check'] = ids[0];
+    detail['code'] = ids[0];
     row['detail'] = detail;
     return row;
   }

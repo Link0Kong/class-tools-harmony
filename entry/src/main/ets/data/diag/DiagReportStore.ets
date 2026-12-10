@@ -1,7 +1,7 @@
 ﻿import { preferences } from '@kit.ArkData';
 import { AppGlobal } from '../../app/AppGlobal';
 
-/** 上报节流时间戳持久化（preferences，键 `last_report`）。 */
+/** 按问题指纹持久化上报成功的时间。 */
 export class DiagReportStore {
   private static async store(): Promise<preferences.Preferences | undefined> {
     const ctx = AppGlobal.context;
@@ -15,25 +15,25 @@ export class DiagReportStore {
     }
   }
 
-  static async lastReportAt(): Promise<number> {
+  static async lastReportAt(fingerprint: string): Promise<number> {
     const store: preferences.Preferences | undefined = await DiagReportStore.store();
     if (store === undefined) {
       return 0;
     }
     try {
-      return await store.get('last_report', 0) as number;
+      return await store.get('last_' + fingerprint, 0) as number;
     } catch (e) {
       return 0;
     }
   }
 
-  static async markReported(nowMillis: number): Promise<void> {
+  static async markReported(fingerprint: string, nowMillis: number): Promise<void> {
     const store: preferences.Preferences | undefined = await DiagReportStore.store();
     if (store === undefined) {
       return;
     }
     try {
-      await store.put('last_report', nowMillis);
+      await store.put('last_' + fingerprint, nowMillis);
       await store.flush();
     } catch (e) {
       // 忽略持久化失败，不阻塞上报

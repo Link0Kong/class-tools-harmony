@@ -83,14 +83,19 @@ export default function diagTest() {
       const warn: DiagCheck = check('gateway', DiagStatus.WARN);
       warn.value = '3200 ms';
       warn.hint = '延迟偏高';
-      const row: Blob | undefined = DiagReport.build([check('app', DiagStatus.PASS), warn], 1234);
+      const row: Blob | undefined = DiagReport.build([check('app', DiagStatus.PASS), warn], 1234, '1.2.3 (13)');
       expect(row !== undefined).assertTrue();
       if (row !== undefined) {
-        expect(row['kind']).assertEqual('diag');
+        expect(row['id'] !== undefined).assertTrue();
+        expect(row['platform']).assertEqual('harmony');
+        expect(row['app_ver']).assertEqual('1.2.3 (13)');
+        expect(row['kind']).assertEqual('manual');
         expect(row['level']).assertEqual('warn');
-        expect(row['fingerprint']).assertEqual('gateway');
+        expect(row['fingerprint']).assertEqual(DiagThrottle.fingerprint([warn]));
+        expect(row['title'] === undefined).assertTrue();
         const detail: Blob | undefined = row['detail'] as Blob;
         expect(detail['check']).assertEqual('gateway');
+        expect(detail['items'] === undefined).assertTrue();
       }
     });
 
@@ -122,9 +127,9 @@ export default function diagTest() {
       const row: Blob | undefined = DiagReport.build([a, b], 99);
       if (row !== undefined) {
         expect(row['level']).assertEqual('error');
-        expect(row['fingerprint']).assertEqual('gateway+session');
+        expect(row['fingerprint']).assertEqual(DiagThrottle.fingerprint([b, a]));
         const detail: Blob | undefined = row['detail'] as Blob;
-        expect(detail['check']).assertEqual('multi');
+        expect(detail['check']).assertEqual('gateway');
       }
       expect(DiagReport.build([check('x', DiagStatus.PASS)], 1) === undefined).assertTrue();
     });

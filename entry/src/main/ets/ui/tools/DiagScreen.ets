@@ -44,6 +44,7 @@ export struct DiagScreen {
   @State private loading: boolean = true;
   @State private errorMsg: string = '';
   @State private refreshing: boolean = false;
+  private reporting: boolean = false;
   private scroller: Scroller = new Scroller();
   private shareSpec: ExportCardSpec = new ExportCardSpec();
 
@@ -68,20 +69,32 @@ export struct DiagScreen {
   }
 
   private async reportAnomalies(): Promise<void> {
-    const now: number = Date.now();
-    const last: number = await DiagReportStore.lastReportAt();
-    if (!DiagThrottle.canReport(last, now)) {
-      showFeedback(this.getUIContext(), '10 分钟内已上报过，请稍后再试');
-      return;
+    if (this.reporting) return;
+    this.reporting = true;
+    try {
+      await this.submitReport();
+    } finally {
+      this.reporting = false;
     }
-    const row: Blob | undefined = DiagReport.buildAll(this.summary.checks, this.health, now);
+  }
+
+  private async submitReport(): Promise<void> {
+    const now: number = Date.now();
+    const appVersion: DiagCheck | undefined = this.summary.checks.find((check: DiagCheck) => check.id === 'app_version');
+    const row: Blob | undefined = DiagReport.buildAll(this.summary.checks, this.health, now, appVersion?.value ?? '');
     if (row === undefined) {
       showFeedback(this.getUIContext(), '当前没有需要上报的异常');
       return;
     }
+    const fingerprint: string = row['fingerprint'] as string;
+    const last: number = await DiagReportStore.lastReportAt(fingerprint);
+    if (!DiagThrottle.canReport(last, now)) {
+      showFeedback(this.getUIContext(), '10 分钟内已上报过同一问题');
+      return;
+    }
     const ok: boolean = await Services.diag.report(row);
     if (ok) {
-      await DiagReportStore.markReported(now);
+      await DiagReportStore.markReported(fingerprint, now);
       showFeedback(this.getUIContext(), '已上报，本机代理会尽快处理');
     } else {
       showFeedback(this.getUIContext(), '上报失败，请稍后重试');
