@@ -101,6 +101,16 @@ export struct MeScreen {
     });
   }
 
+  private async openIcpFiling(): Promise<void> {
+    const url = 'https://beian.miit.gov.cn/';
+    try {
+      const context = this.getUIContext().getHostContext() as common.UIAbilityContext;
+      await context.openLink(url);
+    } catch (_) {
+      showFeedback(this.getUIContext(), '无法打开备案查询，请访问 ' + url);
+    }
+  }
+
   private openNotificationSettings(): void {
     if (this.notifyRequest) {
       this.notifyOpen = true;
@@ -1118,6 +1128,10 @@ export struct MeScreen {
           Divider().color(Tokens.DIVIDER).strokeWidth(0.5).margin({ left: 16, right: 16 })
           this.linkRow('用户协议', 'V1.0', () => {
             this.openLegal(LegalTexts.TERMS);
+          })
+          Divider().color(Tokens.DIVIDER).strokeWidth(0.5).margin({ left: 16, right: 16 })
+          this.linkRow('ICP备案号', '闽ICP备2026042939号-3A', () => {
+            this.openIcpFiling();
           })
           Divider().color(Tokens.DIVIDER).strokeWidth(0.5).margin({ left: 16, right: 16 })
           this.linkRow('更新说明', 'v' + CloudConfig.APP_VERSION, () => {
