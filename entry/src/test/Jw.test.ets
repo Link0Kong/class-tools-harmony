@@ -2,7 +2,7 @@
 import { JW_URL, JwCardDef, JwEntries, JwLogic } from '../main/ets/features/jw/JwModels';
 
 import { JsonBlob } from '../main/ets/data/sync/JsonBlob';
-import { jwReason, readSections } from '../main/ets/features/jw/JwQuery';
+import { jwReason, jwStatus, readAgenda, readSections } from '../main/ets/features/jw/JwQuery';
 
 export default function jwTest() {
   describe('JwQuery', () => {
@@ -14,7 +14,17 @@ export default function jwTest() {
       expect(parts[0].total).assertEqual(9);
       expect(parts[0].items[0].detail).assertEqual('成绩 0');
       expect(parts[0].bars[0].count).assertEqual(1);
+      expect(jwStatus(parts[0])).assertEqual('部分已读 · 1 条');
       expect(jwReason('verification').indexOf('人工验证') >= 0).assertTrue();
+    });
+    it('term_chart_and_upcoming_exam', 0, () => {
+      const reply = JsonBlob.parse('{"result":{"version":1,"agenda":[{"sectionId":"exams","when":"2027-01-12","title":"合成课","detail":"考试"}],"sections":[{"id":"grades","items":[{"term":"甲","highlight":"0"}],"views":[{"term":"甲","charts":[{"title":"均分","max":100,"unit":"分","points":[{"label":"甲","value":72.5},{"label":"乙","value":0}]}]}]}]}}');
+      if (reply === undefined) { expect(false).assertTrue(); return; }
+      const part = readSections(reply)[0];
+      expect(part.items[0].term).assertEqual('甲');
+      expect(part.views[0].charts[0].points[0].value).assertEqual(72.5);
+      expect(part.views[0].charts[0].points[1].value).assertEqual(0);
+      expect(readAgenda(reply)[0].when).assertEqual('2027-01-12');
     });
   });
   describe('JwEntries', () => {

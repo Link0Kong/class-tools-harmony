@@ -1,8 +1,13 @@
 import { Api } from '../../data/net/Api';
 import { Blob, JsonBlob } from '../../data/sync/JsonBlob';
 
-export interface JwRow { title: string; detail: string }
+export interface JwRow { title: string; detail: string; term: string; highlight: string; weekday: number }
 export interface JwBand { label: string; count: number }
+export interface JwMetric { label: string; value: string }
+export interface JwPoint { label: string; value: number }
+export interface JwChart { title: string; unit: string; max: number; points: JwPoint[] }
+export interface JwView { term: string; metrics: JwMetric[]; charts: JwChart[] }
+export interface JwEvent { sectionId: string; title: string; when: string; detail: string }
 export interface JwSection {
   id: string;
   title: string;
@@ -12,6 +17,43 @@ export interface JwSection {
   total: number | null;
   items: JwRow[];
   bars: JwBand[];
+  views: JwView[];
+}
+
+function objects(value: Blob, key: string): Blob[] {
+  const result: Blob[] = [];
+  JsonBlob.asArray(value[key])?.forEach((item: Object) => {
+    const obj = JsonBlob.asBlob(item);
+    if (obj !== undefined) result.push(obj);
+  });
+  return result;
+}
+
+function field(value: Blob, key: string): string { return JsonBlob.asString(value[key], ''); }
+
+function readViews(value: Blob): JwView[] {
+  return objects(value, 'views').map((v: Blob): JwView => ({
+    term: field(v, 'term'),
+    metrics: objects(v, 'metrics').map((m: Blob): JwMetric => ({ label: field(m, 'label'), value: field(m, 'value') })),
+    charts: objects(v, 'charts').map((c: Blob): JwChart => ({
+      title: field(c, 'title'), unit: field(c, 'unit'), max: Math.max(1, JsonBlob.asNumber(c['max'], 1)),
+      points: objects(c, 'points').map((p: Blob): JwPoint => ({ label: field(p, 'label'), value: JsonBlob.asNumber(p['value'], 0) }))
+    }))
+  }));
+}
+
+export function readAgenda(reply: Blob): JwEvent[] {
+  const report = JsonBlob.asBlob(reply['result']);
+  if (report === undefined) return [];
+  return objects(report, 'agenda').map((e: Blob): JwEvent => ({
+    sectionId: field(e, 'sectionId'), title: field(e, 'title'), when: field(e, 'when'), detail: field(e, 'detail')
+  }));
+}
+
+export function jwStatus(part: JwSection): string {
+  const states: Record<string, string> = { 'ready':'已读完', 'empty':'暂无记录', 'partial':'部分已读',
+    'official':'需校方查看', 'expired':'登录已失效', 'unavailable':'暂不可用' };
+  return (states[part.state] ?? '状态未知') + (part.items.length ? ' · ' + part.items.length + ' 条' : '');
 }
 
 export function jwReason(reason: string): string {
@@ -43,7 +85,8 @@ export function readSections(reply: Blob): JwSection[] {
     if (source === undefined) return;
     source.forEach((item: Object) => {
       const fields = JsonBlob.asBlob(item);
-      if (fields !== undefined) items.push({ title: JsonBlob.asString(fields['title'], ''), detail: JsonBlob.asString(fields['detail'], '') });
+      if (fields !== undefined) items.push({ title: field(fields, 'title'), detail: field(fields, 'detail'),
+        term: field(fields, 'term'), highlight: field(fields, 'highlight'), weekday: JsonBlob.asNumber(fields['weekday'], 0) });
     });
     const series = JsonBlob.asArray(value['bars']);
     series?.forEach((bar: Object) => {
@@ -53,7 +96,7 @@ export function readSections(reply: Blob): JwSection[] {
     const total: number = JsonBlob.asNumber(value['total'], -1);
     parts.push({ id: JsonBlob.asString(value['id'], ''), title: JsonBlob.asString(value['title'], ''),
       state: JsonBlob.asString(value['state'], ''), note: JsonBlob.asString(value['note'], ''),
-      summary: JsonBlob.asString(value['summary'], ''), total: total >= 0 ? total : null, items: items, bars: bars });
+      summary: JsonBlob.asString(value['summary'], ''), total: total >= 0 ? total : null, items: items, bars: bars, views: readViews(value) });
   });
   return parts;
 }

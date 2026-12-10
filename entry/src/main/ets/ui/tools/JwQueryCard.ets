@@ -1,7 +1,8 @@
 import { Services } from '../../app/Services';
 import { UserdataRepository } from '../../data/sync/UserdataRepository';
 import { JsonBlob } from '../../data/sync/JsonBlob';
-import { JwSection, JwBand, JwRow, jwCall, jwReason, readSections } from '../../features/jw/JwQuery';
+import { JwSection, JwBand, JwRow, JwEvent, JwMetric, JwView, JwChart, JwPoint,
+  jwCall, jwReason, jwStatus, readAgenda, readSections } from '../../features/jw/JwQuery';
 import { Tokens } from '../theme/Tokens';
 
 @Component
@@ -10,7 +11,11 @@ export struct JwQueryCard {
   @State busy: boolean = false;
   @State message: string = '';
   @State parts: JwSection[] = [];
-  @State selected: number = 0;
+  @State selected: number = -1;
+  @State agenda: JwEvent[] = [];
+  @State term: string = '';
+  @State day: number = 0;
+  private days: string[] = ['全部星期', '周一', '周二', '周三', '周四', '周五', '周六', '周日'];
   @State filter: string = '';
   @State page: number = 0;
   private generation: number = 0;
@@ -19,7 +24,7 @@ export struct JwQueryCard {
   aboutToDisappear(): void {
     this.generation++;
     clearTimeout(this.timer);
-    this.pwd = ''; this.parts = []; this.busy = false; this.message = '';
+    this.pwd = ''; this.parts = []; this.agenda = []; this.busy = false; this.message = ''; this.select(-1);
   }
 
   private async start(): Promise<void> {
@@ -61,7 +66,7 @@ export struct JwQueryCard {
         if (status === 'done') {
           const next = readSections(state);
           this.message = next.length > 0 ? '查询完成' : '教务数据格式已变更，请更新客户端';
-          if (next.length > 0) { this.parts = next; this.select(0); }
+          if (next.length > 0) { this.parts = next; this.agenda = readAgenda(state); this.select(-1); }
           this.busy = false; return;
         }
         this.message = status === 'claimed' ? '正在读取学校教务记录…' : '等待校园网代理…';
@@ -74,22 +79,37 @@ export struct JwQueryCard {
   }
 
   private select(index: number): void {
-    this.selected = index; this.filter = ''; this.page = 0;
+    this.selected = index; this.term = ''; this.day = 0; this.filter = ''; this.page = 0;
   }
 
   private rows(): JwRow[] {
     const needle = this.filter.trim().toLowerCase();
-    return this.parts[this.selected].items.filter((r: JwRow) => (r.title + ' ' + r.detail).toLowerCase().includes(needle));
+    return this.scopedRows().filter((r: JwRow) => (this.day === 0 || this.day === r.weekday)
+      && (r.title + ' ' + r.detail).toLowerCase().includes(needle));
   }
 
-  private peak(): number {
-    return this.parts[this.selected].bars.reduce((peak: number, b: JwBand) => Math.max(peak, b.count), 1);
+  private scopedRows(): JwRow[] {
+    return this.parts[this.selected].items.filter((r: JwRow) => this.term.length === 0 || r.term === this.term);
+  }
+
+  private activeView(): JwView {
+    const part = this.parts[this.selected];
+    const active = part.views.find((v: JwView) => v.term === this.term);
+    if (active !== undefined) return active;
+    const charts: JwChart[] = [];
+    if (part.bars.length > 0) {
+      charts.push({ title: part.id === 'grades' ? '数值成绩分布' : '已读记录分布', unit: '条',
+        max: part.bars.reduce((p: number, b: JwBand) => Math.max(p, b.count), 1),
+        points: part.bars.map((b: JwBand): JwPoint => ({ label: b.label, value: b.count })) });
+    }
+    return { term: '', metrics: [], charts: charts };
   }
 
   private countText(): string {
     const part = this.parts[this.selected];
-    let text = '已读取 ' + part.items.length + ' 条';
-    if (part.total !== null && part.total !== part.items.length) text += ' / 学校共 ' + part.total + ' 条';
+    let text = (this.term ? '本学期 ' : '已读取 ') + this.scopedRows().length + ' 条';
+    if (!this.term && part.total !== null && part.total !== part.items.length) text += ' / 学校共 ' + part.total + ' 条';
+    if (this.day > 0) text += ' · ' + this.days[this.day] + ' ' + this.scopedRows().filter((r: JwRow) => r.weekday === this.day).length + ' 条';
     if (this.filter.length > 0) text += ' · 匹配 ' + this.rows().length + ' 条';
     return text;
   }
@@ -97,36 +117,79 @@ export struct JwQueryCard {
   build() {
     Column({ space: 10 }) {
       Text('我的教务').fontSize(Tokens.F_TITLE).fontWeight(FontWeight.Bold).fontColor(Tokens.TEXT_PRIMARY)
-      Text('用当前班级账号对应的学校密码查询。校园网代理读取你的课表、成绩、考试、选课、公告和培养记录，结果可在十分钟内取回。')
+      Text('输入当前班级账号对应的教务密码，查看本人学业记录。查询结果可在十分钟内取回。')
         .fontSize(Tokens.F_CAPTION).fontColor(Tokens.TEXT_TERTIARY)
       TextInput({ text: this.pwd, placeholder: '教务密码' }).type(InputType.Password).maxLength(128)
         .onChange((v: string) => { this.pwd = v; })
       Button('查询我的教务').enabled(!this.busy && this.pwd.length > 0).backgroundColor(Tokens.MIST_TEAL)
         .onClick(() => { this.start(); })
       if (this.message.length > 0) { Text(this.message).fontSize(Tokens.F_CAPTION).fontColor(Tokens.TEXT_PRIMARY) }
-      if (this.parts.length > 0) {
+      if (this.parts.length > 0 && this.selected < 0) {
+        Text('学业概览').fontSize(Tokens.F_TITLE).fontWeight(FontWeight.Bold).fontColor(Tokens.TEXT_PRIMARY)
+        if (this.agenda.length > 0) {
+          Text('近期安排').fontSize(Tokens.F_LABEL).fontWeight(FontWeight.Bold).fontColor(Tokens.TEXT_PRIMARY)
+          ForEach(this.agenda, (event: JwEvent) => {
+            Button({ type: ButtonType.Normal }) {
+              Column({ space: 4 }) {
+                Text(event.when).fontSize(Tokens.F_CAPTION).fontColor(Tokens.TEXT_SECONDARY)
+                Text(event.title).fontWeight(FontWeight.Bold).fontColor(Tokens.TEXT_PRIMARY)
+                Text(event.detail).fontSize(Tokens.F_CAPTION).fontColor(Tokens.TEXT_SECONDARY)
+              }.alignItems(HorizontalAlign.Start).width('100%')
+            }.width('100%').height('auto').padding(10).borderRadius(10).backgroundColor(Tokens.CARD_EDGE)
+              .onClick(() => { this.select(this.parts.findIndex((p: JwSection) => p.id === event.sectionId)); })
+          }, (event: JwEvent, i: number) => i + '_' + event.when + event.title + event.detail)
+        }
         Flex({ wrap: FlexWrap.Wrap }) {
           ForEach(this.parts, (part: JwSection, i: number) => {
-            Button(part.title).fontSize(Tokens.F_CAPTION).margin(3)
-              .backgroundColor(i === this.selected ? Tokens.MIST_TEAL : Tokens.CARD_EDGE)
-              .fontColor(i === this.selected ? '#FFFFFF' : Tokens.TEXT_PRIMARY).onClick(() => { this.select(i); })
-          }, (part: JwSection) => part.id)
+            Button({ type: ButtonType.Normal }) {
+              Column({ space: 3 }) {
+                Text(part.title).fontWeight(FontWeight.Bold).fontColor(Tokens.TEXT_PRIMARY)
+                Text(jwStatus(part)).fontSize(Tokens.F_CAPTION).fontColor(Tokens.TEXT_SECONDARY)
+              }
+            }.width('47%').height('auto').padding(10).margin(3).borderRadius(10)
+              .backgroundColor(Tokens.CARD_EDGE).onClick(() => { this.select(i); })
+          }, (part: JwSection) => part.id + '_' + part.state + '_' + part.items.length)
         }
+      }
+      if (this.selected >= 0 && this.selected < this.parts.length) {
+        Button('返回学业概览').onClick(() => { this.select(-1); })
         Text(this.parts[this.selected].title).fontSize(Tokens.F_LABEL).fontWeight(FontWeight.Bold).fontColor(Tokens.TEXT_PRIMARY)
-        if (this.parts[this.selected].summary.length > 0) { Text(this.parts[this.selected].summary).fontColor(Tokens.TEXT_PRIMARY) }
+        if (this.parts[this.selected].views.length > 1) {
+          Select(this.parts[this.selected].views.map((v: JwView): SelectOption => ({ value: v.term || '全部学期' })))
+            .value(this.term || '全部学期').onSelect((i: number) => { this.term = this.parts[this.selected].views[i].term; this.day = 0; this.page = 0; })
+        }
+        if (this.parts[this.selected].views.length === 0 && this.parts[this.selected].summary.length > 0) { Text(this.parts[this.selected].summary).fontColor(Tokens.TEXT_PRIMARY) }
         if (this.parts[this.selected].note.length > 0) { Text(this.parts[this.selected].note).fontColor(Tokens.TEXT_TERTIARY) }
-        ForEach(this.parts[this.selected].bars, (bar: JwBand) => {
-          Row({ space: 8 }) {
-            Text(bar.label).width(66).fontSize(Tokens.F_CAPTION).fontColor(Tokens.TEXT_PRIMARY)
-            Progress({ value: bar.count, total: this.peak(), type: ProgressType.Linear }).layoutWeight(1).color(Tokens.MIST_TEAL)
-            Text('' + bar.count).fontColor(Tokens.TEXT_PRIMARY)
-          }.width('100%')
-        }, (bar: JwBand) => bar.label + '_' + bar.count)
+        Flex({ wrap: FlexWrap.Wrap }) {
+          ForEach(this.activeView().metrics, (m: JwMetric) => {
+            Column({ space: 3 }) {
+              Text(m.label).fontSize(Tokens.F_CAPTION).fontColor(Tokens.TEXT_SECONDARY)
+              Text(m.value).fontWeight(FontWeight.Bold).fontColor(Tokens.TEXT_PRIMARY)
+            }.padding(8).margin(3).backgroundColor(Tokens.CARD_EDGE).borderRadius(8)
+          }, (m: JwMetric) => m.label + m.value)
+        }
+        ForEach(this.activeView().charts, (chart: JwChart) => {
+          Column({ space: 8 }) {
+            Text(chart.title).fontWeight(FontWeight.Bold).fontColor(Tokens.TEXT_PRIMARY)
+            ForEach(chart.points, (point: JwPoint) => {
+              Row({ space: 8 }) {
+                Text(point.label).width('37%').fontSize(Tokens.F_CAPTION).fontColor(Tokens.TEXT_PRIMARY)
+                Progress({ value: point.value, total: chart.max, type: ProgressType.Linear }).layoutWeight(1).color(Tokens.MIST_TEAL)
+                Text('' + point.value + chart.unit).fontSize(Tokens.F_CAPTION).fontColor(Tokens.TEXT_PRIMARY)
+              }.width('100%')
+            }, (p: JwPoint, i: number) => i + '_' + p.label + '_' + p.value)
+          }.width('100%').alignItems(HorizontalAlign.Start)
+        }, (chart: JwChart) => this.term + '_' + JSON.stringify(chart))
+        if (this.parts[this.selected].id === 'timetable' && this.parts[this.selected].items.some((r: JwRow) => r.weekday > 0)) {
+          Select(this.days.map((d: string): SelectOption => ({ value: d }))).value(this.days[this.day])
+            .onSelect((i: number) => { this.day = i; this.page = 0; })
+        }
         TextInput({ text: this.filter, placeholder: '筛选课程、学期或地点' }).onChange((v: string) => { this.filter = v; this.page = 0; })
         Text(this.countText()).fontSize(Tokens.F_CAPTION).fontColor(Tokens.TEXT_TERTIARY)
         ForEach(this.rows().slice(this.page * 20, this.page * 20 + 20), (item: JwRow) => {
           Column({ space: 4 }) {
             Text(item.title).fontWeight(FontWeight.Bold).fontColor(Tokens.TEXT_PRIMARY)
+            if (item.highlight.length > 0) { Text(item.highlight).fontColor(Tokens.MIST_TEAL) }
             if (item.detail.length > 0) { Text(item.detail).fontSize(Tokens.F_CAPTION).fontColor(Tokens.TEXT_PRIMARY) }
             Divider()
           }.width('100%').alignItems(HorizontalAlign.Start)
