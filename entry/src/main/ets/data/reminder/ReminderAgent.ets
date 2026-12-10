@@ -42,7 +42,6 @@ export class ReminderAgent {
         expiredContent: plan.content,
         ringDuration: 3,
         snoozeTimes: 0,
-        autoDeletedTime: plan.expiresAt || undefined,
         notificationId: plan.notificationId || NotificationDelivery.id('reminder:' + plan.toolId + ':' + (plan.taskId || plan.homeworkId || plan.noticeId || plan.title) + ':' + plan.triggerAt),
         wantAgent: {
           pkgName: APP_BUNDLE,
@@ -50,6 +49,8 @@ export class ReminderAgent {
           parameters: plan.launchParameters ?? NotificationDelivery.route(plan.toolId, plan.homeworkId, plan.taskId, plan.noticeId)
         }
       };
+      // 原生接口会校验已传入的属性；显式传 undefined 会返回 401。
+      if (plan.expiresAt > 0) request.autoDeletedTime = plan.expiresAt;
       const id: number = await reminderAgentManager.publishReminder(request);
       result.ok = id >= 0;
       result.reminderId = id;
