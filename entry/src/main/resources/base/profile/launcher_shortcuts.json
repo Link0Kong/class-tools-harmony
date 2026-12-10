@@ -1,0 +1,20 @@
+{
+  "shortcuts": [
+    {
+      "shortcutId": "timetable",
+      "label": "$string:shortcut_timetable",
+      "icon": "$media:shortcut_timetable",
+      "wants": [
+        { "bundleName": "com.furina.classtools", "moduleName": "entry", "abilityName": "EntryAbility", "parameters": { "toolId": "tt" } }
+      ]
+    },
+    {
+      "shortcutId": "tasks",
+      "label": "$string:shortcut_tasks",
+      "icon": "$media:shortcut_tasks",
+      "wants": [
+        { "bundleName": "com.furina.classtools", "moduleName": "entry", "abilityName": "EntryAbility", "parameters": { "toolId": "hw" } }
+      ]
+    }
+  ]
+}

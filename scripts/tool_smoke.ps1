@@ -1,67 +1,91 @@
-# Smoke-check all 16 tools: from 全部 page, open each tool, assert title text contains its name, close via header back.
+# 从已登录的测试账号起步。每项从用户可见入口打开，通过当前工具页面 ID 断言路由。
+param(
+  [string]$Target = '127.0.0.1:5555',
+  [string[]]$ToolId,
+  [switch]$Admin
+)
 $ErrorActionPreference = 'Stop'
 $deveco = if ($env:DEVECO_HOME) { $env:DEVECO_HOME } else { 'C:\Program Files\Huawei\DevEco Studio' }
-$Hdc = Join-Path $deveco 'sdk\default\openharmony\toolchains\hdc.exe'
-$Target = '127.0.0.1:5555'
-$Tmp = Join-Path $env:TEMP 'ct_smoke2.json'
+$hdc = Join-Path $deveco 'sdk\default\openharmony\toolchains\hdc.exe'
+if ($Target -notmatch '^127\.0\.0\.1:\d+$') { throw '请选择本机模拟器的 HDC 端口。' }
+$layoutPath = '/data/local/tmp/tool-smoke-' + [guid]::NewGuid().ToString('N') + '.json'
+$catalog = [ordered]@{
+  draw='抽签'; group='分组'; fit='体测'; hw='任务'; nt='通知'; vote='投票'; tt='课表'
+  power='电费'; water='水量'; roster='名单'; roll='点名'; jw='教务'; knowledge='知识工坊'
+  map='地图'; file='文件传输'; diag='诊断'
+}
+if ($Admin) { $catalog['stats'] = '统计' }
+if (-not $ToolId) { $ToolId = @($catalog.Keys) }
+foreach ($id in $ToolId) { if (-not $catalog.Contains($id)) { throw "未知或当前身份不适用的工具：$id" } }
 
-$tools = @('抽签', '作业', '通知', '课表', '教务', '分组', '体测', '投票', '电费', '演示', '水量', '名单', '点名', '诊断', '地图', '文件传输')
-
-function Dump-Texts {
-  Remove-Item $Tmp -ErrorAction SilentlyContinue
-  & $Hdc -t $Target shell 'uitest dumpLayout -p /data/local/tmp/ct_smoke2.json' | Out-Null
-  & $Hdc -t $Target file recv /data/local/tmp/ct_smoke2.json $Tmp | Out-Null
-  $root = Get-Content $Tmp -Raw | ConvertFrom-Json
-  $script:texts = @()
-  $script:bounds = @{}
-  function Walk($n) {
-    if ($null -eq $n) { return }
-    $b = $n.attributes
-    if ($b -and $b.text) {
-      $script:texts += $b.text
-      if ($b.bounds -and -not $script:bounds.ContainsKey($b.text)) { $script:bounds[$b.text] = $b.bounds }
+function Invoke-Device([string]$Command) {
+  $output = & $hdc -t $Target shell $Command
+  if ($LASTEXITCODE -ne 0 -or ($output -match '\[Fail\]')) { throw 'HDC 模拟器操作失败。' }
+  $output
+}
+function Read-Nodes {
+  $null = Invoke-Device "uitest dumpLayout -p $layoutPath"
+  $root = (Invoke-Device "cat $layoutPath") -join "`n" | ConvertFrom-Json
+  $nodes = [System.Collections.Generic.Stack[object]]::new()
+  $nodes.Push($root)
+  while ($nodes.Count) {
+    $node = $nodes.Pop()
+    if ($node.attributes) { $node.attributes }
+    foreach ($child in $node.children) { $nodes.Push($child) }
+  }
+}
+function Find-Label([string]$Label) {
+  Read-Nodes | Where-Object { $_.text -eq $Label -or $_.description -eq $Label } | Select-Object -First 1
+}
+function Click-Label([string]$Label, [switch]$Scrollable) {
+  $node = Find-Label $Label
+  if (-not $node -and $Scrollable) {
+    foreach ($direction in @(3, 2, 2, 2, 2)) {
+      $null = Invoke-Device "uitest uiInput dircFling $direction"
+      Start-Sleep -Milliseconds 450
+      $node = Find-Label $Label
+      if ($node) { break }
     }
-    if ($n.children) { foreach ($c in $n.children) { Walk $c } }
   }
-  Walk $root
+  if (-not $node) { throw "找不到控件「$Label」。" }
+  $coords = @([regex]::Matches($node.bounds, '-?\d+') | ForEach-Object { [int]$_.Value })
+  if ($coords.Count -ne 4) { throw "控件「$Label」没有有效坐标。" }
+  $x = [int](($coords[0] + $coords[2]) / 2)
+  $y = [int](($coords[1] + $coords[3]) / 2)
+  $null = Invoke-Device "uitest uiInput click $x $y"
+  Start-Sleep -Milliseconds 400
+}
+function Assert-Page([string]$Id) {
+  for ($i=0; $i -lt 6; $i++) {
+    $nodes = @(Read-Nodes)
+    if ($nodes.text -contains 'M2 原生实现中') { throw '进入了功能占位页。' }
+    if ($nodes.id -contains "tool-page-$Id") { return }
+    Start-Sleep -Milliseconds 300
+  }
+  throw "未进入工具 $Id。"
 }
 
-function Click-Text([string]$text) {
-  Dump-Texts
-  if (-not $script:bounds.ContainsKey($text)) { return $false }
-  $nums = [regex]::Matches($script:bounds[$text], '\d+') | ForEach-Object { [int]$_.Value }
-  if ($nums.Count -lt 4) { return $false }
-  & $Hdc -t $Target shell ("uitest uiInput click " + [int](($nums[0] + $nums[2]) / 2) + " " + [int](($nums[1] + $nums[3]) / 2)) | Out-Null
-  return $true
-}
-
-$pass = 0
-$fail = @()
-$first = $true
-foreach ($name in $tools) {
-  if (-not $first) {
-    & $Hdc -t $Target shell 'uitest uiInput click 104 233' | Out-Null
-    Start-Sleep -Milliseconds 700
-  }
-  $first = $false
-  if (-not (Click-Text '全部')) { $fail += "${name}: 无法回到全部"; continue }
-  Start-Sleep -Milliseconds 700
-  if (-not (Click-Text $name)) {
-    $found = $false
-    for ($i = 0; $i -lt 3; $i++) {
-      & $Hdc -t $Target shell 'uitest uiInput swipe 640 2200 640 600 300' | Out-Null
-      Start-Sleep -Milliseconds 600
-      if (Click-Text $name) { $found = $true; break }
+try {
+  foreach ($id in $ToolId) {
+    $tab = if ($id -in @('diag','stats')) { '我的' } else { '全部' }
+    Click-Label $tab
+    Click-Label $catalog[$id] -Scrollable
+    Assert-Page $id
+    if ($id -eq 'draw') {
+      Click-Label '预览候选' -Scrollable
+      if (-not (Find-Label '开始抽签')) { throw '候选预览未进入确认步骤。' }
+      Click-Label '返回'
+      if (-not (Find-Label '预览候选')) { throw '未回到抽签配置页。' }
     }
-    if (-not $found) { $fail += "${name}: 未找到入口"; continue }
+    $null = Invoke-Device 'uitest uiInput keyEvent Back'
+    Start-Sleep -Milliseconds 400
+    $afterBack = @(Read-Nodes)
+    if ($afterBack.id -contains "tool-page-$id" -or $afterBack.text -notcontains $tab) {
+      throw "离开 $id 后未返回「$tab」。"
+    }
+    Write-Output "PASS $id"
   }
-  Start-Sleep -Seconds 3
-  Dump-Texts
-  $hit = $false
-  foreach ($txt in $script:texts) { if ($txt.Contains($name)) { $hit = $true; break } }
-  if ($hit) { $pass += 1 } else { $fail += "${name}: 未渲染" }
-  Write-Output ("[" + $name + "] " + ($(if ($hit) { 'OK' } else { 'FAIL' })))
+  Write-Output "PASS $($ToolId.Count)/$($ToolId.Count)"
+} finally {
+  $null = & $hdc -t $Target shell "rm -f $layoutPath"
 }
-& $Hdc -t $Target shell 'uitest uiInput click 104 233' | Out-Null
-Write-Output ("PASS=" + $pass + "/" + $tools.Count)
-if ($fail.Count -gt 0) { Write-Output ("FAIL: " + ($fail -join '; ')) }

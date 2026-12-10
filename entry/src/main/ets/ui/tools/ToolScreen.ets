@@ -284,6 +284,7 @@ export struct ToolScreen {
     .constraintSize({ maxWidth: Breakpoints.toolContentMaxWidth(this.layoutWidth, this.toolId === 'hw' || this.toolId === 'tt') })
     .padding({ top: this.topInset })
     }
+    .id('tool-page-' + this.toolId)
     .width('100%')
     .height('100%')
     .onAreaChange((oldArea: Area, newArea: Area) => {

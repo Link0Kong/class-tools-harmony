@@ -115,7 +115,7 @@ export struct IdentityScreen {
     if (this.hwPhone.length > 0) {
       return '请确认是本人账号后点击下方登录';
     }
-    return '点击丢键登录后显示绑定号码';
+    return '点击一键登录后显示绑定号码';
   }
 
   private async quickLoginWithHuawei(): Promise<void> {

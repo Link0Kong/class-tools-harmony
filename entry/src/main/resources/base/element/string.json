@@ -1,5 +1,7 @@
 {
   "string": [
+    { "name": "shortcut_timetable", "value": "看课表" },
+    { "name": "shortcut_tasks", "value": "看任务" },
     {
       "name": "module_desc",
       "value": "枫丹工具箱主模块"
