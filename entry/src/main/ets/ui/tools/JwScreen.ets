@@ -8,19 +8,11 @@ import { TtResult } from '../../data/timetable/TimetableRepository';
 import { TtLoginEnqueue, TtLoginStatus } from '../../data/timetable/TimetableLoginRepository';
 import { Blob, JsonBlob } from '../../data/sync/JsonBlob';
 import { UserdataRepository } from '../../data/sync/UserdataRepository';
-import { JwCardDef, JwEntries, JwLogic } from '../../features/jw/JwModels';
+import { JwEntries, JwLogic } from '../../features/jw/JwModels';
 import { Tokens } from '../theme/Tokens';
-import { Motion } from '../theme/Motion';
+import { JwQueryCard } from './JwQueryCard';
 import { PageHeader } from '../components/PageHeader';
 
-/**
- * 教务工具（链接型，与网页口径一致）：
- *
- * - 打开学校教务系统（`http://210.34.74.77/sso.jsp`，系统浏览器登录后自动填充）；
- * - 课表速览：当前周 / 今日课程 / 下一节（复用课表快照，不访问教务接口）；
- * - 个人课表同步：提交教务密码 → 云端 agent 登录 → 轮询结果写 `userdata.tt`（密码只随请求提交，不落盘/不打印；`p_platform='android'` 复用既有协议）；
- * - 成绩/考试/选课/公告仍不抓取。
- */
 @Component
 export struct JwScreen {
   onClose: () => void = () => {
@@ -247,81 +239,6 @@ export struct JwScreen {
     .alignItems(HorizontalAlign.Start)
   }
 
-  @Builder
-  entryCard() {
-    Column() {
-      Row() {
-        Text('教务系统')
-          .fontSize(Tokens.F_LABEL)
-          .fontWeight(FontWeight.Bold)
-          .fontColor(Tokens.TEXT_PRIMARY)
-        Blank()
-        Text('系统浏览器')
-          .fontSize(Tokens.F_CAPTION)
-          .fontColor(Tokens.TEXT_TERTIARY)
-      }
-      .width('100%')
-
-      Text(JwEntries.url())
-        .fontSize(Tokens.F_CAPTION)
-        .fontColor(Tokens.SLATE_BLUE)
-        .width('100%')
-        .margin({ top: 6 })
-
-      Text(JwLogic.loginHint())
-        .fontSize(Tokens.F_CAPTION)
-        .fontColor(Tokens.TEXT_TERTIARY)
-        .width('100%')
-        .margin({ top: 4 })
-
-      Button('打开教务系统')
-        .width('100%')
-        .height(44)
-        .margin({ top: 10 })
-        .backgroundColor(Tokens.MIST_TEAL)
-        .fontColor('#FFFFFF')
-        .borderRadius(Tokens.RADIUS_PILL)
-        .onClick(() => {
-          this.openJw();
-        })
-    }
-    .width('100%')
-    .padding(16)
-    .backgroundColor(Tokens.CARD)
-    .border({ width: 0.5, color: Tokens.CARD_EDGE })
-    .borderRadius(Tokens.RADIUS_CARD)
-    .alignItems(HorizontalAlign.Start)
-  }
-
-  @Builder
-  cardTile(card: JwCardDef) {
-    Column() {
-      Text(card.name)
-        .fontSize(Tokens.F_BODY)
-        .fontWeight(FontWeight.Medium)
-        .fontColor(Tokens.TEXT_PRIMARY)
-      Text(card.hint)
-        .fontSize(Tokens.F_CAPTION)
-        .fontColor(Tokens.TEXT_TERTIARY)
-        .maxLines(2)
-        .margin({ top: 4 })
-      Text('在教务系统查看')
-        .fontSize(Tokens.F_CAPTION)
-        .fontColor(Tokens.SLATE_BLUE)
-        .margin({ top: 6 })
-    }
-    .width('48%')
-    .padding(12)
-    .margin({ bottom: 8 })
-    .backgroundColor(Tokens.CARD)
-    .border({ width: 0.5, color: Tokens.CARD_EDGE })
-    .borderRadius(Tokens.RADIUS_CARD)
-    .alignItems(HorizontalAlign.Start)
-    .onClick(() => {
-      this.openJw();
-    })
-  }
-
   @State private headerFade: number = 0;
 
   build() {
@@ -337,9 +254,9 @@ export struct JwScreen {
         Refresh({ refreshing: $$this.refreshing }) {
           Scroll(this.scroller) {
             Column() {
+              JwQueryCard()
+              Button('到学校系统办理').onClick(() => { this.openJw(); })
               this.loginCard()
-
-              this.entryCard()
 
           Row() {
             Text('课表速览')
@@ -403,29 +320,6 @@ export struct JwScreen {
               .margin({ top: 8 })
           }
 
-          Text('成绩 · 考试 · 选课 · 公告')
-            .fontSize(Tokens.F_LABEL)
-            .fontWeight(FontWeight.Bold)
-            .fontColor(Tokens.TEXT_PRIMARY)
-            .width('100%')
-            .margin({ top: 14 })
-
-          Flex({ wrap: FlexWrap.Wrap, justifyContent: FlexAlign.SpaceBetween }) {
-            ForEach(JwEntries.CARDS, (card: JwCardDef) => {
-              Column() {
-                this.cardTile(card)
-              }
-              .transition(Motion.listItem())
-            }, (card: JwCardDef) => card.id)
-          }
-          .width('100%')
-          .margin({ top: 8 })
-
-          Text('HarmonyOS 端不保存教务账号密码；数据请在教务系统内查看。')
-            .fontSize(Tokens.F_CAPTION)
-            .fontColor(Tokens.TEXT_TERTIARY)
-            .width('100%')
-            .margin({ top: 4, bottom: 16 })
         }
         .width('100%')
         .padding({ left: PageInsets.HORIZONTAL, right: PageInsets.HORIZONTAL, bottom: 24 })

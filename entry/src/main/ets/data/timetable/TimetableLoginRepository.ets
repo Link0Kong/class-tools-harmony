@@ -78,7 +78,8 @@ export class TimetableLoginRepository {
     }
     result.ok = JsonBlob.asBoolean(JsonBlob.get(raw, 'ok'), false);
     result.status = JsonBlob.asString(JsonBlob.get(raw, 'status'), '');
-    result.finished = JsonBlob.asBoolean(JsonBlob.get(raw, 'finished'), false);
+    result.finished = result.status === 'done' || result.status === 'failed' || result.status === 'expired' ||
+      JsonBlob.asBoolean(raw['finished'], false) || JsonBlob.asNumber(raw['finished'], 0) > 0;
     result.error = JsonBlob.asString(JsonBlob.get(raw, 'error'), '');
     const tt: Blob | undefined = JsonBlob.asBlob(JsonBlob.get(raw, 'result'));
     if (tt !== undefined) {

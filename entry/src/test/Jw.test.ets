@@ -1,7 +1,22 @@
 ﻿import { describe, it, expect } from '@ohos/hypium';
 import { JW_URL, JwCardDef, JwEntries, JwLogic } from '../main/ets/features/jw/JwModels';
 
+import { JsonBlob } from '../main/ets/data/sync/JsonBlob';
+import { jwReason, readSections } from '../main/ets/features/jw/JwQuery';
+
 export default function jwTest() {
+  describe('JwQuery', () => {
+    it('personal_report_keeps_partial_rows_and_scores', 0, () => {
+      const reply = JsonBlob.parse('{"result":{"version":1,"sections":[{"id":"grades","title":"课程成绩","state":"partial","total":9,"items":[{"title":"合成课程","detail":"成绩 0"}],"bars":[{"label":"低于60","count":1}]}]}}');
+      if (reply === undefined) { expect(false).assertTrue(); return; }
+      const parts = readSections(reply);
+      expect(parts.length).assertEqual(1);
+      expect(parts[0].total).assertEqual(9);
+      expect(parts[0].items[0].detail).assertEqual('成绩 0');
+      expect(parts[0].bars[0].count).assertEqual(1);
+      expect(jwReason('verification').indexOf('人工验证') >= 0).assertTrue();
+    });
+  });
   describe('JwEntries', () => {
     it('official_url_matches_web', 0, () => {
       expect(JwEntries.url()).assertEqual('http://210.34.74.77/sso.jsp');
