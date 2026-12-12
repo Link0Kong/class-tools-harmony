@@ -187,7 +187,7 @@ export struct ExportPreview {
         if (this.status.length > 0) {
           Text(this.status)
             .fontSize(Tokens.F_CAPTION)
-            .fontColor(this.saving || this.sharing ? Tokens.TEXT_SECONDARY : Tokens.MIST_TEAL)
+            .fontColor(this.saving || this.sharing ? Tokens.TEXT_SECONDARY : Tokens.INK_TEAL)
             .margin({ bottom: 8 })
         }
         Row({ space: 8 }) {
@@ -243,7 +243,7 @@ export struct ExportPreview {
     }
     .width('100%')
     .height('100%')
-    .backgroundColor('#F2F7F8F8')
+    .backgroundColor(Tokens.SHEET)
     .opacity(this.entered ? 1 : 0)
     .translate({ y: this.entered ? 0 : 26 })
   }

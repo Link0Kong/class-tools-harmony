@@ -809,15 +809,15 @@ export struct HomeScreen {
     return this.ntItems.length > 0 ? this.ntItems[Math.min(this.ntIdx, this.ntItems.length - 1)].sub : '';
   }
 
-  private powerPillColor(): string {
+  private powerPillColor(): ResourceColor {
     if (this.powerState === 'low') {
-      return Tokens.DANGER;
+      return Tokens.INK_DANGER;
     }
     if (this.powerState === 'warn') {
-      return Tokens.WARM_SAND;
+      return Tokens.INK_SAND;
     }
     if (this.powerState === 'ok') {
-      return Tokens.MIST_TEAL;
+      return Tokens.INK_TEAL;
     }
     return Tokens.TEXT_TERTIARY;
   }
@@ -1186,7 +1186,7 @@ export struct HomeScreen {
       Text(s.startText)
         .fontSize(14)
         .fontWeight(FontWeight.Medium)
-        .fontColor(Tokens.MIST_TEAL)
+        .fontColor(Tokens.INK_TEAL)
         .width(48)
       Column({ space: 2 }) {
         Text(s.name)
@@ -1205,7 +1205,7 @@ export struct HomeScreen {
       if (s.countdown.length > 0) {
         Text(s.countdown)
           .fontSize(11)
-          .fontColor(Tokens.MIST_TEAL)
+          .fontColor(Tokens.INK_TEAL)
           .padding({ left: 7, right: 7, top: 2, bottom: 2 })
           .backgroundColor(Tokens.tint(Tokens.MIST_TEAL, 0.1))
           .borderRadius(8)
@@ -1290,7 +1290,7 @@ export struct HomeScreen {
   compactCourse(s: SessionInfo) {
     Text(this.courseLabel(s))
       .fontSize(Tokens.F_CAPTION)
-      .fontColor(Tokens.MIST_TEAL)
+      .fontColor(Tokens.INK_TEAL)
       .margin({ top: 6 })
     Text(s.name)
       .fontSize(Tokens.F_BODY)
@@ -1358,7 +1358,7 @@ export struct HomeScreen {
   doneAction(item: HomeCardItem) {
     Button(item.kind === 'nt' ? '已处理' : '完成')
       .fontSize(11).height(24).margin({ left: 8 })
-      .backgroundColor(Tokens.TINT_TEAL).fontColor(Tokens.MIST_TEAL)
+      .backgroundColor(Tokens.TINT_TEAL).fontColor(Tokens.INK_TEAL)
       .accessibilityText((item.kind === 'nt' ? '标记已处理 ' : '完成 ') + item.title)
       .onClick(() => this.completeItem(item))
   }
@@ -1490,7 +1490,7 @@ export struct HomeScreen {
             .fontSize(Tokens.F_CAPTION)
             .fontColor(this.powerPillColor())
             .padding({ left: 8, right: 8, top: 2, bottom: 2 })
-            .backgroundColor(Tokens.tint(this.powerPillColor(), 0.12))
+            .backgroundColor(Tokens.RECESSED)
             .borderRadius(Tokens.RADIUS_PILL)
         }
       }
@@ -1515,7 +1515,7 @@ export struct HomeScreen {
           .fontSize(Tokens.F_CAPTION)
           .fontColor(this.powerPillColor())
           .padding({ left: 8, right: 8, top: 2, bottom: 2 })
-          .backgroundColor(Tokens.tint(this.powerPillColor(), 0.12))
+          .backgroundColor(Tokens.RECESSED)
           .borderRadius(Tokens.RADIUS_PILL)
           .margin({ top: 6 })
       }
@@ -1550,10 +1550,10 @@ export struct HomeScreen {
       Row({ space: 2 }) {
         Text('全部')
           .fontSize(Tokens.F_CAPTION)
-          .fontColor(Tokens.SLATE_BLUE)
+          .fontColor(Tokens.INK_BLUE)
         SymbolGlyph(AppSymbols.ARROW_RIGHT)
           .fontSize(11)
-          .fontColor([Tokens.SLATE_BLUE])
+          .fontColor([Tokens.INK_BLUE])
       }
     }
     .width('100%')
@@ -1697,7 +1697,7 @@ export struct HomeScreen {
         .layoutWeight(1)
       SymbolGlyph(AppSymbols.CLOCK)
         .fontSize(16)
-        .fontColor([Tokens.MIST_TEAL])
+        .fontColor([Tokens.INK_TEAL])
     }
     .width('100%')
 
@@ -1718,7 +1718,7 @@ export struct HomeScreen {
         if (HomeDigest.weekText(this.plan.week).length > 0) {
           Text(HomeDigest.weekText(this.plan.week))
             .fontSize(Tokens.F_CAPTION)
-            .fontColor(Tokens.MIST_TEAL)
+            .fontColor(Tokens.INK_TEAL)
             .padding({ left: 6, right: 6, top: 1, bottom: 1 })
             .backgroundColor(Tokens.tint(Tokens.MIST_TEAL, 0.12))
             .borderRadius(6)
@@ -1806,10 +1806,10 @@ export struct HomeScreen {
           }
           .width(20)
           .height(20)
-          .backgroundColor(Tokens.tint(Tokens.TEXT_PRIMARY, 0.78))
+          .backgroundColor(Tokens.tint(Tokens.PRINT_PRIMARY, 0.78))
           .border({ width: 1, color: Tokens.tint('#FFFFFF', 0.92) })
           .borderRadius(10)
-          .shadow({ radius: 6, color: Tokens.tint(Tokens.TEXT_PRIMARY, 0.22), offsetX: 0, offsetY: 2 })
+          .shadow({ radius: 6, color: Tokens.tint(Tokens.PRINT_PRIMARY, 0.22), offsetX: 0, offsetY: 2 })
           .margin({ top: 6, right: 6 })
           .hitTestBehavior(HitTestMode.Block)
           .onClick(() => {
@@ -1917,7 +1917,7 @@ export struct HomeScreen {
       .alignItems(HorizontalAlign.Start)
       Text('添加卡片')
         .fontSize(Tokens.F_CAPTION)
-        .fontColor(Tokens.MIST_TEAL)
+        .fontColor(Tokens.INK_TEAL)
     }
     .width('100%')
     .padding(Tokens.CARD_PADDING)
@@ -1934,15 +1934,15 @@ export struct HomeScreen {
   skeletonPage() {
     Column() {
       Column() {
-        Row().width('46%').height(22).backgroundColor('#E6ECEE').borderRadius(6)
-        Row().width('34%').height(12).backgroundColor('#EDF1F2').borderRadius(4).margin({ top: 10 })
+        Row().width('46%').height(22).backgroundColor(Tokens.SKELETON).borderRadius(6)
+        Row().width('34%').height(12).backgroundColor(Tokens.SKELETON_SOFT).borderRadius(4).margin({ top: 10 })
       }
       .width('100%')
       .alignItems(HorizontalAlign.Start)
       .margin({ top: 32 })
       Column() {
-        Row().width('22%').height(10).backgroundColor('#EDF1F2').borderRadius(4)
-        Row().width('100%').height(54).backgroundColor('#E9EEEF').borderRadius(10).margin({ top: 12 })
+        Row().width('22%').height(10).backgroundColor(Tokens.SKELETON_SOFT).borderRadius(4)
+        Row().width('100%').height(54).backgroundColor(Tokens.SKELETON_SOFT).borderRadius(10).margin({ top: 12 })
       }
       .width('100%')
       .padding(Tokens.CARD_PADDING)
@@ -1952,10 +1952,10 @@ export struct HomeScreen {
       .borderRadius(Tokens.RADIUS_CARD)
       ForEach([0, 1, 2], (i: number) => {
         Row() {
-          Row().width(40).height(40).backgroundColor('#E6ECEE').borderRadius(12)
+          Row().width(40).height(40).backgroundColor(Tokens.SKELETON).borderRadius(12)
           Column() {
-            Row().width('40%').height(12).backgroundColor('#E9EEEF').borderRadius(4)
-            Row().width('65%').height(10).backgroundColor('#EDF1F2').borderRadius(4).margin({ top: 8 })
+            Row().width('40%').height(12).backgroundColor(Tokens.SKELETON_SOFT).borderRadius(4)
+            Row().width('65%').height(10).backgroundColor(Tokens.SKELETON_SOFT).borderRadius(4).margin({ top: 8 })
           }
           .layoutWeight(1)
           .alignItems(HorizontalAlign.Start)

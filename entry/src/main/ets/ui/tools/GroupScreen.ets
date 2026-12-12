@@ -257,7 +257,7 @@ export struct GroupScreen {
       .fontSize(Tokens.F_CAPTION)
       .fontColor(this.isAllSelected() ? '#FFFFFF' : Tokens.TEXT_SECONDARY)
       .padding({ left: 12, right: 12, top: 8, bottom: 8 })
-      .backgroundColor(this.isAllSelected() ? Tokens.SLATE_BLUE : Tokens.CONTROL)
+      .backgroundColor(this.isAllSelected() ? Tokens.FILL_BLUE : Tokens.CONTROL)
       .borderRadius(Tokens.RADIUS_PILL)
       .margin({ right: 8, bottom: 8 })
       .onClick(() => {
@@ -277,7 +277,7 @@ export struct GroupScreen {
         : (this.source === GroupSource.PREV ? '#FFFFFF' : Tokens.TEXT_SECONDARY))
       .padding({ left: 12, right: 12, top: 8, bottom: 8 })
       .backgroundColor(this.lastResult !== undefined && this.source === GroupSource.PREV
-        ? Tokens.MIST_TEAL : Tokens.CONTROL)
+        ? Tokens.FILL_TEAL : Tokens.CONTROL)
       .borderRadius(Tokens.RADIUS_PILL)
       .margin({ right: 8, bottom: 8 })
       .opacity(this.lastResult === undefined ? 0.45 : 1)
@@ -298,7 +298,7 @@ export struct GroupScreen {
       .fontSize(Tokens.F_CAPTION)
       .fontColor(this.isManualSelected() ? '#FFFFFF' : Tokens.TEXT_SECONDARY)
       .padding({ left: 12, right: 12, top: 8, bottom: 8 })
-      .backgroundColor(this.isManualSelected() ? Tokens.MIST_TEAL : Tokens.CONTROL)
+      .backgroundColor(this.isManualSelected() ? Tokens.FILL_TEAL : Tokens.CONTROL)
       .borderRadius(Tokens.RADIUS_PILL)
       .margin({ right: 8, bottom: 8 })
       .onClick(() => {
@@ -315,7 +315,7 @@ export struct GroupScreen {
       .fontSize(Tokens.F_CAPTION)
       .fontColor(this.mode === mode ? '#FFFFFF' : Tokens.TEXT_SECONDARY)
       .padding({ left: 12, right: 12, top: 8, bottom: 8 })
-      .backgroundColor(this.mode === mode ? Tokens.MIST_TEAL : Tokens.CONTROL)
+      .backgroundColor(this.mode === mode ? Tokens.FILL_TEAL : Tokens.CONTROL)
       .borderRadius(Tokens.RADIUS_PILL)
       .margin({ right: 8, bottom: 8 })
       .onClick(() => {
@@ -465,7 +465,7 @@ export struct GroupScreen {
         if (this.errorMsg.length > 0) {
           Text(this.errorMsg)
             .fontSize(Tokens.F_CAPTION)
-            .fontColor(Tokens.DANGER)
+            .fontColor(Tokens.INK_DANGER)
             .width('100%')
             .margin({ top: 12 })
         }
@@ -474,7 +474,7 @@ export struct GroupScreen {
           .width('100%')
           .height(48)
           .margin({ top: 20 })
-          .backgroundColor(Tokens.MIST_TEAL)
+          .backgroundColor(Tokens.FILL_TEAL)
           .fontColor('#FFFFFF')
           .fontSize(Tokens.F_BODY)
           .borderRadius(Tokens.RADIUS_PILL)
@@ -559,7 +559,7 @@ export struct GroupScreen {
         Button('导出图片')
           .layoutWeight(2)
           .height(48)
-          .backgroundColor(Tokens.MIST_TEAL)
+          .backgroundColor(Tokens.FILL_TEAL)
           .fontColor('#FFFFFF')
           .borderRadius(Tokens.RADIUS_PILL)
           .onClick(() => {

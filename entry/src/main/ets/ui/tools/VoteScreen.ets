@@ -575,12 +575,12 @@ export struct VoteScreen {
   }
 
   @Builder
-  tag(text: string, tint: string) {
+  tag(text: string, tint: ResourceColor) {
     Text(text)
       .fontSize(Tokens.F_CAPTION)
       .fontColor(tint)
       .padding({ left: 6, right: 6, top: 2, bottom: 2 })
-      .backgroundColor(Tokens.tint(tint, 0.12))
+      .backgroundColor(Tokens.RECESSED)
       .borderRadius(6)
       .margin({ right: 4 })
   }
@@ -598,21 +598,21 @@ export struct VoteScreen {
         if (poll.hasVoted) {
           Text('已投')
             .fontSize(Tokens.F_CAPTION)
-            .fontColor(Tokens.MIST_TEAL)
+            .fontColor(Tokens.INK_TEAL)
             .margin({ left: 6 })
         }
       }
       .width('100%')
 
       Row({ space: 6 }) {
-        this.tag(poll.mode === PollMode.QUICK ? '限时' : '长时', Tokens.SLATE_BLUE)
+        this.tag(poll.mode === PollMode.QUICK ? '限时' : '长时', Tokens.INK_BLUE)
         this.tag(poll.settings.multi ? '多选' : '单选', Tokens.TEXT_SECONDARY)
         this.tag(poll.settings.anonymous ? '匿名' : '实名', Tokens.TEXT_SECONDARY)
         if (poll.settings.allowChange) {
           this.tag('可改票', Tokens.TEXT_SECONDARY)
         }
         if (audienceTag(poll.audience, poll.audienceCount).length > 0) {
-          this.tag(audienceTag(poll.audience, poll.audienceCount), Tokens.WARM_SAND)
+          this.tag(audienceTag(poll.audience, poll.audienceCount), Tokens.INK_SAND)
         }
         Blank()
       }
@@ -625,7 +625,7 @@ export struct VoteScreen {
           .fontColor(Tokens.TEXT_TERTIARY)
         Text(' · ' + VoteLogic.deadlineText(poll.deadline))
           .fontSize(Tokens.F_CAPTION)
-          .fontColor(VoteLogic.effectiveClosed(poll, this.now) ? Tokens.TEXT_TERTIARY : Tokens.WARM_SAND)
+          .fontColor(VoteLogic.effectiveClosed(poll, this.now) ? Tokens.TEXT_TERTIARY : Tokens.INK_SAND)
         Blank()
         Text(poll.total + ' 人已投')
           .fontSize(Tokens.F_CAPTION)
@@ -657,7 +657,7 @@ export struct VoteScreen {
           }
           .width(20)
           .height(20)
-          .backgroundColor(Tokens.MIST_TEAL)
+          .backgroundColor(Tokens.FILL_TEAL)
           .borderRadius(10)
           .margin({ right: 8 })
         } else {
@@ -694,7 +694,7 @@ export struct VoteScreen {
           Row()
             .width(row.percent + '%')
             .height(4)
-            .backgroundColor(Tokens.MIST_TEAL)
+            .backgroundColor(Tokens.INK_TEAL)
             .borderRadius(2)
         }
         .width('100%')
@@ -725,7 +725,7 @@ export struct VoteScreen {
       .fontSize(Tokens.F_CAPTION)
       .fontColor(active ? '#FFFFFF' : Tokens.TEXT_SECONDARY)
       .padding({ left: 12, right: 12, top: 6, bottom: 6 })
-      .backgroundColor(active ? Tokens.SLATE_BLUE : Tokens.CONTROL)
+      .backgroundColor(active ? Tokens.FILL_BLUE : Tokens.CONTROL)
       .borderRadius(Tokens.RADIUS_PILL)
       .margin({ right: 6, bottom: 6 })
       .onClick(() => {
@@ -790,14 +790,14 @@ export struct VoteScreen {
         Blank()
         Text('分享')
           .fontSize(Tokens.F_CAPTION)
-          .fontColor(Tokens.SLATE_BLUE)
+          .fontColor(Tokens.INK_BLUE)
           .padding({ left: 8, right: 8, top: 6, bottom: 6 })
           .onClick(() => {
             this.shareDetail();
           })
         Text('关闭')
           .fontSize(Tokens.F_CAPTION)
-          .fontColor(Tokens.SLATE_BLUE)
+          .fontColor(Tokens.INK_BLUE)
           .onClick(() => {
             this.closeDetail();
           })
@@ -812,7 +812,7 @@ export struct VoteScreen {
       } else if (this.detail.poll.id.length === 0) {
         Text(this.detailError.length > 0 ? this.detailError : '投票不存在')
           .fontSize(Tokens.F_CAPTION)
-          .fontColor(Tokens.DANGER)
+          .fontColor(Tokens.INK_DANGER)
           .margin({ top: 10 })
       } else {
         Scroll() {
@@ -832,9 +832,9 @@ export struct VoteScreen {
             Row({ space: 6 }) {
               this.tag(this.detail.poll.settings.multi ? '多选' : '单选', Tokens.TEXT_SECONDARY)
               this.tag(this.detail.poll.settings.anonymous ? '匿名' : '实名', Tokens.TEXT_SECONDARY)
-              this.tag(visibilityLabel(this.detail.poll.settings.resultVisibility), Tokens.WARM_SAND)
+              this.tag(visibilityLabel(this.detail.poll.settings.resultVisibility), Tokens.INK_SAND)
               if (audienceTag(this.detail.poll.audience, this.detail.poll.audienceCount).length > 0) {
-                this.tag(audienceTag(this.detail.poll.audience, this.detail.poll.audienceCount), Tokens.SLATE_BLUE)
+                this.tag(audienceTag(this.detail.poll.audience, this.detail.poll.audienceCount), Tokens.INK_BLUE)
               }
               Blank()
             }
@@ -878,7 +878,7 @@ export struct VoteScreen {
             if (this.detailError.length > 0) {
               Text(this.detailError)
                 .fontSize(Tokens.F_CAPTION)
-                .fontColor(Tokens.DANGER)
+                .fontColor(Tokens.INK_DANGER)
                 .width('100%')
                 .margin({ top: 6 })
             }
@@ -888,7 +888,7 @@ export struct VoteScreen {
               .height(44)
               .margin({ top: 10 })
               .enabled(this.canSubmit() && !this.busy)
-              .backgroundColor(this.canSubmit() ? Tokens.MIST_TEAL : Tokens.CONTROL)
+              .backgroundColor(this.canSubmit() ? Tokens.FILL_TEAL : Tokens.CONTROL)
               .fontColor(this.canSubmit() ? '#FFFFFF' : Tokens.TEXT_TERTIARY)
               .borderRadius(Tokens.RADIUS_PILL)
               .onClick(() => {
@@ -906,7 +906,7 @@ export struct VoteScreen {
                   .padding({ left: 18, right: 18 })
                   .backgroundColor(Tokens.CONTROL)
                   .border({ width: 0.5, color: Tokens.CARD_EDGE })
-                  .fontColor(Tokens.SLATE_BLUE)
+                  .fontColor(Tokens.INK_BLUE)
                   .fontSize(Tokens.F_CAPTION)
                   .borderRadius(Tokens.RADIUS_PILL)
                   .bindMenu(this.manageMenuItems(), { systemMaterial: Immersive.dialogMaterial() })
@@ -988,7 +988,7 @@ export struct VoteScreen {
       } else {
         Text('配图')
           .fontSize(Tokens.F_CAPTION)
-          .fontColor(Tokens.SLATE_BLUE)
+          .fontColor(Tokens.INK_BLUE)
           .padding({ left: 8, right: 8, top: 10, bottom: 10 })
           .onClick(async () => {
             const url: string = await VoteImage.pick();
@@ -1015,7 +1015,7 @@ export struct VoteScreen {
         Blank()
         Text('关闭')
           .fontSize(Tokens.F_CAPTION)
-          .fontColor(Tokens.SLATE_BLUE)
+          .fontColor(Tokens.INK_BLUE)
           .onClick(() => {
             this.closeCreate();
           })
@@ -1099,7 +1099,7 @@ export struct VoteScreen {
                 .margin({ left: 6 })
               Text(this.fMax + ' 项')
                 .fontSize(Tokens.F_CAPTION)
-                .fontColor(Tokens.SLATE_BLUE)
+                .fontColor(Tokens.INK_BLUE)
                 .padding({ left: 8, right: 8 })
                 .onClick(() => {
                   this.fMax = this.fMax >= 5 ? 2 : this.fMax + 1;
@@ -1170,7 +1170,7 @@ export struct VoteScreen {
           if (this.fError.length > 0) {
             Text(this.fError)
               .fontSize(Tokens.F_CAPTION)
-              .fontColor(Tokens.DANGER)
+              .fontColor(Tokens.INK_DANGER)
               .width('100%')
               .margin({ top: 8 })
           }
@@ -1180,7 +1180,7 @@ export struct VoteScreen {
             .height(44)
             .margin({ top: 12 })
             .enabled(!this.busy)
-            .backgroundColor(Tokens.MIST_TEAL)
+            .backgroundColor(Tokens.FILL_TEAL)
             .fontColor('#FFFFFF')
             .borderRadius(Tokens.RADIUS_PILL)
             .onClick(() => {
@@ -1246,7 +1246,7 @@ export struct VoteScreen {
           if (this.errorMsg.length > 0) {
             Text(this.errorMsg)
               .fontSize(Tokens.F_CAPTION)
-              .fontColor(Tokens.DANGER)
+              .fontColor(Tokens.INK_DANGER)
               .width('100%')
               .padding({ left: PageInsets.HORIZONTAL, right: PageInsets.HORIZONTAL, top: 8 })
           }
@@ -1325,7 +1325,7 @@ export struct VoteScreen {
               Blank()
               Text('关闭')
                 .fontSize(Tokens.F_CAPTION)
-                .fontColor(Tokens.SLATE_BLUE)
+                .fontColor(Tokens.INK_BLUE)
                 .onClick(() => {
                   this.getUIContext().animateTo({ duration: Motion.FAST, curve: Motion.ease() }, () => {
                     this.extendOpen = false;
@@ -1350,7 +1350,7 @@ export struct VoteScreen {
               .width('100%')
               .height(42)
               .margin({ top: 10 })
-              .backgroundColor(Tokens.MIST_TEAL)
+              .backgroundColor(Tokens.FILL_TEAL)
               .fontColor('#FFFFFF')
               .borderRadius(Tokens.RADIUS_PILL)
               .onClick(() => {

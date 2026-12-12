@@ -222,10 +222,10 @@ export struct AllScreen {
       }
       .width(20)
       .height(20)
-      .backgroundColor(Tokens.tint(Tokens.TEXT_PRIMARY, 0.78))
+      .backgroundColor(Tokens.tint(Tokens.PRINT_PRIMARY, 0.78))
       .border({ width: 1, color: Tokens.tint('#FFFFFF', 0.92) })
       .borderRadius(10)
-      .shadow({ radius: 6, color: Tokens.tint(Tokens.TEXT_PRIMARY, 0.22), offsetX: 0, offsetY: 2 })
+      .shadow({ radius: 6, color: Tokens.tint(Tokens.PRINT_PRIMARY, 0.22), offsetX: 0, offsetY: 2 })
       .margin({ top: 2, right: 2 })
       .onClick(() => {
         this.tapTool(tool);
@@ -390,9 +390,9 @@ export struct AllScreen {
         .linearGradient({
           angle: 180,
           colors: [
-            ['#FFF6F7F8', 0.0],
-            ['#B8F6F7F8', 0.45],
-            ['#00F6F7F8', 1.0]
+            [Tokens.BG, 0.0],
+            [Tokens.FADE_MID, 0.45],
+            [Tokens.FADE_END, 1.0]
           ]
         })
         .opacity(this.topFade)

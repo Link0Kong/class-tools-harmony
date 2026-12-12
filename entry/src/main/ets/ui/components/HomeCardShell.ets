@@ -20,7 +20,7 @@ export struct HomeCardShell {
     return this.gripActive || this.resizing ? 3 : 2;
   }
 
-  private edgeColor(): string {
+  private edgeColor(): ResourceColor {
     return this.gripActive || this.resizing ? Tokens.tint(this.accentColor, 0.62) : Tokens.CARD_EDGE;
   }
 

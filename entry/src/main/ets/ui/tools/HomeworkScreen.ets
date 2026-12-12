@@ -397,7 +397,7 @@ export struct HomeworkScreen {
         .fontColor(this.filter === filter ? '#E8F2EF' : $r('app.color.task_muted'))
     }
     .padding({ left: 12, right: 12, top: 8, bottom: 8 })
-    .backgroundColor(this.filter === filter ? Tokens.MIST_TEAL : $r('app.color.task_control'))
+    .backgroundColor(this.filter === filter ? Tokens.FILL_TEAL : $r('app.color.task_control'))
     .borderRadius(Tokens.RADIUS_PILL)
     .onClick(() => {
       this.filter = filter;
@@ -410,7 +410,7 @@ export struct HomeworkScreen {
       .fontSize(Tokens.F_CAPTION)
       .fontColor(this.advance === value ? '#FFFFFF' : $r('app.color.task_muted'))
       .padding({ left: 10, right: 10, top: 4, bottom: 4 })
-      .backgroundColor(this.advance === value ? Tokens.SLATE_BLUE : $r('app.color.task_control'))
+      .backgroundColor(this.advance === value ? Tokens.FILL_BLUE : $r('app.color.task_control'))
       .borderRadius(8)
       .margin({ right: 6, bottom: 6 })
       .onClick(() => {
@@ -429,7 +429,7 @@ export struct HomeworkScreen {
               .fontSize(Tokens.F_CAPTION)
               .fontColor('#FFFFFF')
               .padding({ left: 6, right: 6, top: 2, bottom: 2 })
-              .backgroundColor(Tokens.WARM_SAND)
+              .backgroundColor(Tokens.FILL_SAND)
               .borderRadius(6)
               .margin({ right: 6 })
           }
@@ -468,7 +468,7 @@ export struct HomeworkScreen {
           if (item.attachments.length > 0) {
             Text('附件 ' + item.attachments.length)
               .fontSize(Tokens.F_CAPTION)
-              .fontColor(Tokens.SLATE_BLUE)
+              .fontColor(Tokens.INK_BLUE)
           }
           if (this.hasReminder(item.row.id)) {
             Text('已设提醒')
@@ -490,7 +490,7 @@ export struct HomeworkScreen {
       }
       .width(28)
       .height(28)
-      .backgroundColor(item.done ? Tokens.MIST_TEAL : $r('app.color.task_control'))
+      .backgroundColor(item.done ? Tokens.FILL_TEAL : $r('app.color.task_control'))
       .border({ width: 1, color: item.done ? Tokens.MIST_TEAL : $r('app.color.task_line') })
       .borderRadius(14)
       .margin({ left: 12 })
@@ -632,7 +632,7 @@ export struct HomeworkScreen {
               .fontColor($r('app.color.task_muted'))
               .textAlign(TextAlign.Center)
             Button('重试')
-              .backgroundColor(Tokens.MIST_TEAL)
+              .backgroundColor(Tokens.FILL_TEAL)
               .fontColor('#FFFFFF')
               .height(40)
               .borderRadius(Tokens.RADIUS_PILL)
@@ -662,7 +662,7 @@ export struct HomeworkScreen {
                 .layoutWeight(1)
               Text('恢复')
                 .fontSize(Tokens.F_CAPTION)
-                .fontColor(Tokens.SLATE_BLUE)
+                .fontColor(Tokens.INK_BLUE)
                 .onClick(() => {
                   this.restoreHidden();
                 })

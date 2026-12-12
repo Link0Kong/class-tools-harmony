@@ -27,7 +27,7 @@ export struct RosterSearchBox {
           this.onFilter(value, []);
         })
         .onSubmit(() => { this.submit(); })
-      Button('搜索').fontSize(Tokens.F_LABEL).fontColor('#285E54')
+      Button('搜索').fontSize(Tokens.F_LABEL).fontColor(Tokens.INK_TEAL)
         .backgroundColor(Tokens.TINT_TEAL).height(40).onClick(() => { this.submit(); })
     }.width('100%')
   }

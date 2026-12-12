@@ -518,7 +518,7 @@ export struct UsageScreen {
                 .width(20)
                 .height(20)
                 .textAlign(TextAlign.Center)
-                .backgroundColor(Tokens.MIST_TEAL)
+                .backgroundColor(Tokens.FILL_TEAL)
                 .borderRadius(10)
               Text(step)
                 .fontSize(Tokens.F_BODY)
@@ -580,7 +580,7 @@ export struct UsageScreen {
           .layoutWeight(1)
         Text('关闭')
           .fontSize(Tokens.F_LABEL)
-          .fontColor(Tokens.MIST_TEAL)
+          .fontColor(Tokens.INK_TEAL)
           .padding({ left: 10, right: 6, top: 8, bottom: 8 })
           .onClick(() => {
             this.overview = false;
@@ -689,7 +689,7 @@ export struct UsageScreen {
             Text(cat.label)
               .fontSize(Tokens.F_LABEL)
               .fontColor(this.cat === cat.key ? '#FFFFFF' : Tokens.TEXT_SECONDARY)
-              .backgroundColor(this.cat === cat.key ? Tokens.MIST_TEAL : Tokens.CONTROL)
+              .backgroundColor(this.cat === cat.key ? Tokens.FILL_TEAL : Tokens.CONTROL)
               .border({ width: 1, color: this.cat === cat.key ? Tokens.MIST_TEAL : Tokens.DIVIDER })
               .borderRadius(Tokens.RADIUS_PILL)
               .padding({ left: 12, right: 12, top: 8, bottom: 8 })
@@ -727,7 +727,7 @@ export struct UsageScreen {
         Row({ space: Tokens.GAP_LG }) {
           Text('‹ 上一张')
             .fontSize(Tokens.F_LABEL)
-            .fontColor(this.index <= 0 ? Tokens.TEXT_TERTIARY : Tokens.SLATE_BLUE)
+            .fontColor(this.index <= 0 ? Tokens.TEXT_TERTIARY : Tokens.INK_BLUE)
             .padding({ left: 8, right: 8, top: 8, bottom: 8 })
             .onClick(() => {
               this.go(-1);
@@ -737,7 +737,7 @@ export struct UsageScreen {
             .fontColor(Tokens.TEXT_TERTIARY)
           Text('下一张 ›')
             .fontSize(Tokens.F_LABEL)
-            .fontColor(this.index >= this.cards().length - 1 ? Tokens.TEXT_TERTIARY : Tokens.SLATE_BLUE)
+            .fontColor(this.index >= this.cards().length - 1 ? Tokens.TEXT_TERTIARY : Tokens.INK_BLUE)
             .padding({ left: 8, right: 8, top: 8, bottom: 8 })
             .onClick(() => {
               this.go(1);

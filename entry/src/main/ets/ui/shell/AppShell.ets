@@ -160,7 +160,7 @@ export struct AppShell {
           SymbolGlyph(this.tabSymbol(index))
             .fontSize(22)
             .fontWeight(FontWeight.Medium)
-            .fontColor([this.activeTab === index ? Tokens.MIST_TEAL : Tokens.TEXT_SECONDARY])
+            .fontColor([this.activeTab === index ? Tokens.INK_TEAL : Tokens.TEXT_SECONDARY])
             .renderingStrategy(SymbolRenderingStrategy.MULTIPLE_OPACITY)
             .symbolEffect(new BounceSymbolEffect(EffectScope.WHOLE, EffectDirection.DOWN), this.tabPulse[index])
         }
@@ -172,7 +172,7 @@ export struct AppShell {
         Text(label)
           .fontSize(11)
           .fontWeight(this.activeTab === index ? FontWeight.Medium : FontWeight.Regular)
-          .fontColor(this.activeTab === index ? Tokens.MIST_TEAL : Tokens.TEXT_TERTIARY)
+          .fontColor(this.activeTab === index ? Tokens.INK_TEAL : Tokens.TEXT_TERTIARY)
           .margin({ top: 4 })
           .animation({ duration: Motion.FAST, curve: Motion.ease() })
       }
@@ -185,7 +185,7 @@ export struct AppShell {
           SymbolGlyph(this.tabSymbol(index))
             .fontSize(20)
             .fontWeight(FontWeight.Medium)
-            .fontColor([this.activeTab === index ? Tokens.MIST_TEAL : Tokens.TEXT_TERTIARY])
+            .fontColor([this.activeTab === index ? Tokens.INK_TEAL : Tokens.TEXT_TERTIARY])
             .renderingStrategy(SymbolRenderingStrategy.MULTIPLE_OPACITY)
             .symbolEffect(new BounceSymbolEffect(EffectScope.WHOLE, EffectDirection.DOWN), this.tabPulse[index])
         }
@@ -195,7 +195,7 @@ export struct AppShell {
         Text(label)
           .fontSize(10)
           .fontWeight(this.activeTab === index ? FontWeight.Medium : FontWeight.Regular)
-          .fontColor(this.activeTab === index ? Tokens.MIST_TEAL : Tokens.TEXT_TERTIARY)
+          .fontColor(this.activeTab === index ? Tokens.INK_TEAL : Tokens.TEXT_TERTIARY)
           .margin({ top: 2 })
           .animation({ duration: Motion.FAST, curve: Motion.ease() })
       }
@@ -213,9 +213,9 @@ export struct AppShell {
       .linearGradient({
         angle: 180,
         colors: [
-          ['#00F6F7F8', 0.0],
-          ['#B8F6F7F8', 0.5],
-          ['#FFF6F7F8', 1.0]
+          [Tokens.FADE_END, 0.0],
+          [Tokens.FADE_MID, 0.5],
+          [Tokens.BG, 1.0]
         ]
       })
       .hitTestBehavior(HitTestMode.None)

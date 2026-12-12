@@ -242,7 +242,7 @@ export struct WaterScreen {
       .fontSize(Tokens.F_CAPTION)
       .fontColor(this.pickBuilding === building ? '#FFFFFF' : Tokens.TEXT_SECONDARY)
       .padding({ left: 12, right: 12, top: 8, bottom: 8 })
-      .backgroundColor(this.pickBuilding === building ? Tokens.MIST_TEAL : Tokens.CONTROL)
+      .backgroundColor(this.pickBuilding === building ? Tokens.FILL_TEAL : Tokens.CONTROL)
       .borderRadius(Tokens.RADIUS_PILL)
       .margin({ right: 8 })
       .onClick(() => {
@@ -265,7 +265,7 @@ export struct WaterScreen {
     .width('31%')
     .padding({ top: 12, bottom: 12 })
     .margin({ bottom: 8 })
-    .backgroundColor(this.sel === info.rv ? Tokens.MIST_TEAL : Tokens.CONTROL)
+    .backgroundColor(this.sel === info.rv ? Tokens.FILL_TEAL : Tokens.CONTROL)
     .borderRadius(Tokens.RADIUS_CARD)
     .onClick(() => {
       this.pickRoom(info.rv);
@@ -278,7 +278,7 @@ export struct WaterScreen {
       .fontSize(Tokens.F_CAPTION)
       .fontColor(this.persons === value ? '#FFFFFF' : Tokens.TEXT_SECONDARY)
       .padding({ left: 14, right: 14, top: 6, bottom: 6 })
-      .backgroundColor(this.persons === value ? Tokens.SLATE_BLUE : Tokens.CONTROL)
+      .backgroundColor(this.persons === value ? Tokens.FILL_BLUE : Tokens.CONTROL)
       .borderRadius(Tokens.RADIUS_PILL)
       .margin({ right: 8 })
       .onClick(() => {
@@ -351,7 +351,7 @@ export struct WaterScreen {
 
       Text('删除')
         .fontSize(Tokens.F_CAPTION)
-        .fontColor(Tokens.DANGER)
+        .fontColor(Tokens.INK_DANGER)
         .backgroundColor(Tokens.CONTROL)
         .border({ width: 0.5, color: Tokens.CARD_EDGE })
         .borderRadius(Tokens.RADIUS_PILL)
@@ -389,14 +389,14 @@ export struct WaterScreen {
         Blank()
         Text(this.roomLabel())
           .fontSize(Tokens.F_CAPTION)
-          .fontColor(Tokens.MIST_TEAL)
+          .fontColor(Tokens.INK_TEAL)
       }
       .width('100%')
 
       Row({ space: 8 }) {
         Text('上月')
           .fontSize(Tokens.F_CAPTION)
-          .fontColor(Tokens.SLATE_BLUE)
+          .fontColor(Tokens.INK_BLUE)
           .padding({ left: 8, right: 8, top: 6, bottom: 6 })
           .onClick(() => {
             this.monthText = WaterMonth.shift(WaterMonth.current(Date.now()), -1);
@@ -404,7 +404,7 @@ export struct WaterScreen {
           })
         Text('本月')
           .fontSize(Tokens.F_CAPTION)
-          .fontColor(Tokens.SLATE_BLUE)
+          .fontColor(Tokens.INK_BLUE)
           .padding({ left: 8, right: 8, top: 6, bottom: 6 })
           .onClick(() => {
             this.monthText = WaterMonth.current(Date.now());
@@ -412,7 +412,7 @@ export struct WaterScreen {
           })
         Text('下月')
           .fontSize(Tokens.F_CAPTION)
-          .fontColor(Tokens.SLATE_BLUE)
+          .fontColor(Tokens.INK_BLUE)
           .padding({ left: 8, right: 8, top: 6, bottom: 6 })
           .onClick(() => {
             this.monthText = WaterMonth.shift(WaterMonth.current(Date.now()), 1);
@@ -457,7 +457,7 @@ export struct WaterScreen {
       if (this.errorMsg.length > 0) {
         Text(this.errorMsg)
           .fontSize(Tokens.F_CAPTION)
-          .fontColor(Tokens.DANGER)
+          .fontColor(Tokens.INK_DANGER)
           .width('100%')
           .margin({ top: 6 })
       }
@@ -466,7 +466,7 @@ export struct WaterScreen {
         .width('100%')
         .height(44)
         .margin({ top: 10 })
-        .backgroundColor(this.confirmReplace ? Tokens.WARM_SAND : Tokens.MIST_TEAL)
+        .backgroundColor(this.confirmReplace ? Tokens.FILL_SAND : Tokens.FILL_TEAL)
         .fontColor('#FFFFFF')
         .borderRadius(Tokens.RADIUS_PILL)
         .onClick(() => {

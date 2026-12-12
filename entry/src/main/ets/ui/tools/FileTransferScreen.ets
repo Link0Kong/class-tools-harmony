@@ -235,7 +235,7 @@ export struct FileTransferScreen {
       },
       secondaryButton: {
         value: '删除',
-        fontColor: Tokens.DANGER,
+        fontColor: Tokens.INK_DANGER,
         action: () => {
           this.deleteFile(file);
         }
@@ -265,7 +265,7 @@ export struct FileTransferScreen {
       },
       secondaryButton: {
         value: '清空',
-        fontColor: Tokens.DANGER,
+        fontColor: Tokens.INK_DANGER,
         action: () => {
           this.clearSpace();
         }
@@ -326,7 +326,7 @@ export struct FileTransferScreen {
         .width('100%')
         .height(44)
         .margin({ top: 10 })
-        .backgroundColor(this.uploading ? Tokens.TEXT_TERTIARY : Tokens.MIST_TEAL)
+        .backgroundColor(this.uploading ? Tokens.FILL_MUTED : Tokens.FILL_TEAL)
         .fontColor('#FFFFFF')
         .borderRadius(Tokens.RADIUS_PILL)
         .enabled(!this.uploading)
@@ -345,7 +345,7 @@ export struct FileTransferScreen {
               .textOverflow({ overflow: TextOverflow.Ellipsis })
             Text(this.uploadPercent + '%')
               .fontSize(Tokens.F_CAPTION)
-              .fontColor(Tokens.MIST_TEAL)
+              .fontColor(Tokens.INK_TEAL)
           }
           .width('100%')
           Progress({ value: this.uploadPercent, total: 100, type: ProgressType.Linear })
@@ -379,7 +379,7 @@ export struct FileTransferScreen {
         SymbolGlyph(CloudSpaceLogic.fileKindSymbol(CloudSpaceLogic.fileKind(file.mimeType, file.name)))
           .fontSize(20)
           .fontWeight(FontWeight.Medium)
-          .fontColor([Tokens.SLATE_BLUE])
+          .fontColor([Tokens.INK_BLUE])
           .renderingStrategy(SymbolRenderingStrategy.MULTIPLE_OPACITY)
       }
       .width(40)
@@ -405,7 +405,7 @@ export struct FileTransferScreen {
         if (this.downloadingId === file.id) {
           Text(this.uploadStateText.length > 0 ? this.uploadStateText : '下载中…')
             .fontSize(Tokens.F_CAPTION)
-            .fontColor(Tokens.MIST_TEAL)
+            .fontColor(Tokens.INK_TEAL)
             .margin({ top: 4 })
         }
       }
@@ -430,7 +430,7 @@ export struct FileTransferScreen {
         }
         Text('下载')
           .fontSize(Tokens.F_CAPTION)
-          .fontColor(Tokens.MIST_TEAL)
+          .fontColor(Tokens.INK_TEAL)
           .backgroundColor(Tokens.CONTROL)
           .border({ width: 0.5, color: Tokens.CARD_EDGE })
           .borderRadius(Tokens.RADIUS_PILL)
@@ -440,7 +440,7 @@ export struct FileTransferScreen {
           })
         Text('删除')
           .fontSize(Tokens.F_CAPTION)
-          .fontColor(Tokens.DANGER)
+          .fontColor(Tokens.INK_DANGER)
           .backgroundColor(Tokens.CONTROL)
           .border({ width: 0.5, color: Tokens.CARD_EDGE })
           .borderRadius(Tokens.RADIUS_PILL)
@@ -494,7 +494,7 @@ export struct FileTransferScreen {
       if (this.expiredCount > 0) {
         Text(CloudSpaceLogic.expiredHint(this.expiredCount))
           .fontSize(Tokens.F_CAPTION)
-          .fontColor(Tokens.WARM_SAND)
+          .fontColor(Tokens.INK_SAND)
           .width('100%')
           .margin({ top: 6 })
       }
@@ -536,14 +536,14 @@ export struct FileTransferScreen {
           if (this.statusMsg.length > 0) {
             Text(this.statusMsg)
               .fontSize(Tokens.F_CAPTION)
-              .fontColor(Tokens.MIST_TEAL)
+              .fontColor(Tokens.INK_TEAL)
               .width('100%')
               .margin({ top: 10 })
           }
           if (this.errorMsg.length > 0) {
             Text(this.errorMsg)
               .fontSize(Tokens.F_CAPTION)
-              .fontColor(Tokens.WARM_SAND)
+              .fontColor(Tokens.INK_SAND)
               .width('100%')
               .margin({ top: 10 })
           }

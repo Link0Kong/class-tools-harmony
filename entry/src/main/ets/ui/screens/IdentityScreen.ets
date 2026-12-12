@@ -255,7 +255,7 @@ export struct IdentityScreen {
         } else {
           Text('安全快捷登录')
             .fontSize(11)
-            .fontColor(Tokens.MIST_TEAL)
+            .fontColor(Tokens.INK_TEAL)
             .padding({ left: Tokens.GAP_SM, right: Tokens.GAP_SM, top: Tokens.SPACE_2, bottom: Tokens.SPACE_2 })
             .backgroundColor(Tokens.TINT_TEAL)
             .borderRadius(Tokens.RADIUS_PILL)
@@ -296,7 +296,7 @@ export struct IdentityScreen {
       .width('100%')
       .height(52)
       .margin({ top: Tokens.SPACE_16 })
-      .backgroundColor('#FFFFFF')
+      .backgroundColor(Tokens.CARD_STRONG)
       .fontColor(Tokens.TEXT_PRIMARY)
       .fontSize(17)
       .fontWeight(FontWeight.Medium)
@@ -326,7 +326,7 @@ export struct IdentityScreen {
         .fontColor(Tokens.TEXT_TERTIARY)
       Text('《华为账号用户认证协议》')
         .fontSize(Tokens.F_CAPTION)
-        .fontColor(Tokens.MIST_TEAL)
+        .fontColor(Tokens.INK_TEAL)
         .onClick(() => {
           this.openAgreement(HW_AUTH_TERMS);
         })
@@ -366,7 +366,7 @@ export struct IdentityScreen {
       if (this.sheetNotice.length > 0) {
         Text(this.sheetNotice)
           .fontSize(Tokens.F_CAPTION)
-          .fontColor(Tokens.WARM_SAND)
+          .fontColor(Tokens.INK_SAND)
           .width('100%')
           .padding(Tokens.SPACE_12)
           .backgroundColor(Tokens.TINT_SAND)
@@ -416,7 +416,7 @@ export struct IdentityScreen {
       if (this.errorMsg.length > 0) {
         Text(this.errorMsg)
           .fontSize(Tokens.F_LABEL)
-          .fontColor(Tokens.DANGER)
+          .fontColor(Tokens.INK_DANGER)
           .width('100%')
           .margin({ top: 12 })
       }
@@ -426,7 +426,7 @@ export struct IdentityScreen {
         .width('100%')
         .height(48)
         .margin({ top: Tokens.SPACE_16 })
-        .backgroundColor(this.canSubmit() ? Tokens.MIST_TEAL : Tokens.tint(Tokens.MIST_TEAL, 0.45))
+        .backgroundColor(this.canSubmit() ? Tokens.FILL_TEAL : Tokens.FILL_MUTED)
         .fontColor('#FFFFFF')
         .fontSize(Tokens.F_BODY)
         .fontWeight(FontWeight.Medium)
@@ -480,7 +480,7 @@ export struct IdentityScreen {
           if (this.hwNotice.length > 0) {
             Text(this.hwNotice)
               .fontSize(Tokens.F_CAPTION)
-              .fontColor(Tokens.DANGER)
+              .fontColor(Tokens.INK_DANGER)
               .width('100%')
               .textAlign(TextAlign.Center)
               .margin({ top: 12 })
@@ -498,7 +498,7 @@ export struct IdentityScreen {
           if (this.notice.length > 0) {
             Text(this.notice)
               .fontSize(Tokens.F_CAPTION)
-              .fontColor(Tokens.WARM_SAND)
+              .fontColor(Tokens.INK_SAND)
               .width('100%')
               .textAlign(TextAlign.Center)
               .margin({ top: 8 })

@@ -376,12 +376,12 @@ export struct PptScreen {
   }
 
   @Builder
-  tag(text: string, color: string) {
+  tag(text: string, color: ResourceColor) {
     Text(text)
       .fontSize(Tokens.F_CAPTION)
       .fontColor(color)
       .padding({ left: 6, right: 6, top: 2, bottom: 2 })
-      .backgroundColor(Tokens.tint(color, 0.12))
+      .backgroundColor(Tokens.RECESSED)
       .borderRadius(6)
       .margin({ right: 4 })
   }
@@ -419,10 +419,10 @@ export struct PptScreen {
             this.tag(deck.slideCount + ' 页', Tokens.TEXT_SECONDARY)
           }
           if (deck.hasCompat) {
-            this.tag('兼容版', Tokens.MIST_TEAL)
+            this.tag('兼容版', Tokens.INK_TEAL)
           }
           if (deck.hasPdf) {
-            this.tag('PDF', Tokens.SLATE_BLUE)
+            this.tag('PDF', Tokens.INK_BLUE)
           }
           Blank()
         }
@@ -474,7 +474,7 @@ export struct PptScreen {
       Button(file !== undefined ? (this.downloading.length > 0 ? '下载中…' : '下载') : '—')
         .height(34)
         .fontSize(Tokens.F_CAPTION)
-        .backgroundColor(file !== undefined ? Tokens.MIST_TEAL : Tokens.CONTROL)
+        .backgroundColor(file !== undefined ? Tokens.FILL_TEAL : Tokens.CONTROL)
         .fontColor(file !== undefined ? '#FFFFFF' : Tokens.TEXT_TERTIARY)
         .borderRadius(Tokens.RADIUS_PILL)
         .enabled(file !== undefined && this.downloading.length === 0)
@@ -522,14 +522,14 @@ export struct PptScreen {
         Blank()
         Text('分享')
           .fontSize(Tokens.F_CAPTION)
-          .fontColor(Tokens.SLATE_BLUE)
+          .fontColor(Tokens.INK_BLUE)
           .padding({ left: 8, right: 8, top: 6, bottom: 6 })
           .onClick(() => {
             this.shareDetail();
           })
         Text('关闭')
           .fontSize(Tokens.F_CAPTION)
-          .fontColor(Tokens.SLATE_BLUE)
+          .fontColor(Tokens.INK_BLUE)
           .onClick(() => {
             this.closeDetail();
           })
@@ -544,7 +544,7 @@ export struct PptScreen {
       } else if (this.detail.deck.id.length === 0) {
         Text(this.detailError.length > 0 ? this.detailError : '演示不存在')
           .fontSize(Tokens.F_CAPTION)
-          .fontColor(Tokens.DANGER)
+          .fontColor(Tokens.INK_DANGER)
           .margin({ top: 10 })
       } else {
         Scroll() {
@@ -581,7 +581,7 @@ export struct PptScreen {
                 ForEach(this.detail.warnings, (warning: string) => {
                   Text('· ' + warning)
                     .fontSize(Tokens.F_CAPTION)
-                    .fontColor(Tokens.WARM_SAND)
+                    .fontColor(Tokens.INK_SAND)
                     .width('100%')
                     .margin({ top: 2 })
                 }, (warning: string, index: number) => 'warn_' + index)
@@ -596,7 +596,7 @@ export struct PptScreen {
                   Button('在线预览（分步图）')
                     .layoutWeight(1)
                     .height(42)
-                    .backgroundColor(Tokens.SLATE_BLUE)
+                    .backgroundColor(Tokens.FILL_BLUE)
                     .fontColor('#FFFFFF')
                     .borderRadius(Tokens.RADIUS_PILL)
                     .onClick(() => {
@@ -640,7 +640,7 @@ export struct PptScreen {
                       .margin({ left: 8 })
                     Text('下载')
                       .fontSize(Tokens.F_CAPTION)
-                      .fontColor(Tokens.SLATE_BLUE)
+                      .fontColor(Tokens.INK_BLUE)
                       .margin({ left: 10 })
                       .onClick(() => {
                         this.downloadMedia(file);
@@ -663,7 +663,7 @@ export struct PptScreen {
                 .height(40)
                 .margin({ top: 10 })
                 .backgroundColor(Tokens.CONTROL)
-                .fontColor(Tokens.DANGER)
+                .fontColor(Tokens.INK_DANGER)
                 .borderRadius(Tokens.RADIUS_PILL)
                 .onClick(() => {
                   this.softDeleteDeck();
@@ -676,7 +676,7 @@ export struct PptScreen {
                 .height(40)
                 .margin({ top: 10 })
                 .backgroundColor(Tokens.CONTROL)
-                .fontColor(Tokens.SLATE_BLUE)
+                .fontColor(Tokens.INK_BLUE)
                 .borderRadius(Tokens.RADIUS_PILL)
                 .enabled(!this.savingAs)
                 .onClick(() => {
@@ -731,12 +731,12 @@ export struct PptScreen {
           Text((this.agentOnline ? '转换机在线' : '转换机离线（只能下载已转换文件）')
             + ' · ' + this.decks.length + ' 个演示')
             .fontSize(Tokens.F_CAPTION)
-            .fontColor(this.agentOnline ? Tokens.MIST_TEAL : Tokens.WARM_SAND)
+            .fontColor(this.agentOnline ? Tokens.INK_TEAL : Tokens.INK_SAND)
             .layoutWeight(1)
           if (this.uploading) {
             Text(this.uploadTotal > 0 ? '上传中 ' + this.uploadDone + '/' + this.uploadTotal : '上传中…')
               .fontSize(Tokens.F_CAPTION)
-              .fontColor(Tokens.SLATE_BLUE)
+              .fontColor(Tokens.INK_BLUE)
           }
         }
         .width('100%')
@@ -761,7 +761,7 @@ export struct PptScreen {
           if (this.errorMsg.length > 0) {
             Text(this.errorMsg)
               .fontSize(Tokens.F_CAPTION)
-              .fontColor(Tokens.DANGER)
+              .fontColor(Tokens.INK_DANGER)
               .width('100%')
               .padding({ left: PageInsets.HORIZONTAL, right: PageInsets.HORIZONTAL, top: 8 })
           }

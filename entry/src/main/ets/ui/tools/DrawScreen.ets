@@ -287,7 +287,7 @@ export struct DrawScreen {
       .fontSize(Tokens.F_CAPTION)
       .fontColor(this.sort === mode ? '#FFFFFF' : Tokens.TEXT_SECONDARY)
       .padding({ left: 12, right: 12, top: 6, bottom: 6 })
-      .backgroundColor(this.sort === mode ? Tokens.MIST_TEAL : Tokens.CONTROL)
+      .backgroundColor(this.sort === mode ? Tokens.FILL_TEAL : Tokens.CONTROL)
       .borderRadius(Tokens.RADIUS_PILL)
       .margin({ right: 8, bottom: 8 })
       .onClick(() => {
@@ -301,7 +301,7 @@ export struct DrawScreen {
       .fontSize(Tokens.F_CAPTION)
       .fontColor(this.source === source ? '#FFFFFF' : Tokens.TEXT_SECONDARY)
       .padding({ left: 12, right: 12, top: 6, bottom: 6 })
-      .backgroundColor(this.source === source ? Tokens.SLATE_BLUE : Tokens.CONTROL)
+      .backgroundColor(this.source === source ? Tokens.FILL_BLUE : Tokens.CONTROL)
       .borderRadius(Tokens.RADIUS_PILL)
       .margin({ right: 8 })
       .onClick(() => {
@@ -397,7 +397,7 @@ export struct DrawScreen {
 
           if (this.source === DrawPoolSource.ROSTER) {
             Button((this.editingRoster ? '收起名单' : '编辑名单') + ' · 已选 ' + this.selectedSeats.length + ' 人')
-              .fontSize(Tokens.F_LABEL).fontColor('#285E54').backgroundColor(Tokens.TINT_TEAL)
+              .fontSize(Tokens.F_LABEL).fontColor(Tokens.INK_TEAL).backgroundColor(Tokens.TINT_TEAL)
               .onClick(() => { this.editingRoster = !this.editingRoster; })
             if (this.editingRoster) {
               RosterPicker({ members: this.membersList, leagueSeats: this.leagueSeats, selected: this.selectedSeats,
@@ -426,7 +426,7 @@ export struct DrawScreen {
         if (this.errorMsg.length > 0) {
           Text(this.errorMsg)
             .fontSize(Tokens.F_CAPTION)
-            .fontColor(Tokens.DANGER)
+            .fontColor(Tokens.INK_DANGER)
             .width('100%')
             .margin({ top: 12 })
         }
@@ -435,7 +435,7 @@ export struct DrawScreen {
           .width('100%')
           .height(48)
           .margin({ top: 20 })
-          .backgroundColor(Tokens.MIST_TEAL)
+          .backgroundColor(Tokens.FILL_TEAL)
           .fontColor('#FFFFFF')
           .fontSize(Tokens.F_BODY)
           .borderRadius(Tokens.RADIUS_PILL)
@@ -517,7 +517,7 @@ export struct DrawScreen {
         Button('开始抽签')
           .layoutWeight(2)
           .height(48)
-          .backgroundColor(Tokens.MIST_TEAL)
+          .backgroundColor(Tokens.FILL_TEAL)
           .fontColor('#FFFFFF')
           .borderRadius(Tokens.RADIUS_PILL)
           .onClick(() => {
@@ -570,7 +570,7 @@ export struct DrawScreen {
                   .layoutWeight(1)
                 Text('剔除')
                   .fontSize(Tokens.F_CAPTION)
-                  .fontColor(Tokens.DANGER)
+                  .fontColor(Tokens.INK_DANGER)
                   .padding({ left: 8, right: 4, top: 6, bottom: 6 })
                   .onClick(() => {
                     this.removeAt(index);
@@ -583,7 +583,7 @@ export struct DrawScreen {
             if (this.errorMsg.length > 0) {
               Text(this.errorMsg)
                 .fontSize(Tokens.F_CAPTION)
-                .fontColor(Tokens.DANGER)
+                .fontColor(Tokens.INK_DANGER)
                 .width('100%')
                 .margin({ top: 8 })
             }
@@ -633,7 +633,7 @@ export struct DrawScreen {
         Button('导出图片')
           .layoutWeight(1)
           .height(48)
-          .backgroundColor(Tokens.MIST_TEAL)
+          .backgroundColor(Tokens.FILL_TEAL)
           .fontColor('#FFFFFF')
           .borderRadius(Tokens.RADIUS_PILL)
           .onClick(() => {

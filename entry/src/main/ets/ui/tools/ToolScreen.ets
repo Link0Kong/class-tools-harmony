@@ -206,7 +206,7 @@ export struct ToolScreen {
                 SymbolGlyph(this.tool() !== undefined ? this.tool()!.symbol : $r('sys.symbol.info_circle'))
                   .fontSize(30)
                   .fontWeight(FontWeight.Medium)
-                  .fontColor([this.tool() !== undefined ? this.tool()!.accent : Tokens.MIST_TEAL])
+                  .fontColor([this.tool() !== undefined ? this.tool()!.accent : Tokens.INK_TEAL])
                   .renderingStrategy(SymbolRenderingStrategy.MULTIPLE_OPACITY)
               }
               .width(64)
@@ -221,7 +221,7 @@ export struct ToolScreen {
 
               Text('M2 原生实现中')
                 .fontSize(Tokens.F_CAPTION)
-                .fontColor(Tokens.WARM_SAND)
+                .fontColor(Tokens.INK_SAND)
                 .padding({ left: 10, right: 10, top: 4, bottom: 4 })
                 .backgroundColor(Tokens.TINT_SAND)
                 .borderRadius(Tokens.RADIUS_PILL)

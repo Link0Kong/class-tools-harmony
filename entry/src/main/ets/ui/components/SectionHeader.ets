@@ -19,7 +19,7 @@ export struct SectionHeader {
       if (this.actionText.length > 0) {
         Text(this.actionText)
           .fontSize(Tokens.F_LABEL)
-          .fontColor(Tokens.MIST_TEAL)
+          .fontColor(Tokens.INK_TEAL)
           .onClick(() => {
             this.onAction();
           })

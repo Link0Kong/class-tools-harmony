@@ -34,6 +34,7 @@ import { PageHeader } from '../components/PageHeader';
  */
 @Component
 export struct PowerScreen {
+  @StorageProp('immersiveToolDark') @Watch('drawChart') private dark: boolean = false;
   onClose: () => void = () => {
   };
 
@@ -311,7 +312,7 @@ export struct PowerScreen {
     this.ctx.clearRect(0, 0, w, h);
     const view: PowerPoint[] = PowerStats.windowPoints(this.points, this.range(), this.now);
     if (view.length === 0) {
-      this.ctx.fillStyle = Tokens.TEXT_TERTIARY;
+      this.ctx.fillStyle = this.dark ? '#AEBFBD' : '#53666B';
       this.ctx.font = '12vp sans-serif';
       this.ctx.textAlign = 'center';
       this.ctx.fillText('暂无趋势数据', w / 2, h / 2);
@@ -347,13 +348,13 @@ export struct PowerScreen {
       const ratio: number = i / 3;
       const gy: number = padTop + plotH * ratio;
       this.ctx.setLineDash([2, 4]);
-      this.ctx.strokeStyle = Tokens.DIVIDER;
+      this.ctx.strokeStyle = this.dark ? '#445254' : '#D5DFDE';
       this.ctx.beginPath();
       this.ctx.moveTo(padLeft, gy);
       this.ctx.lineTo(padLeft + plotW, gy);
       this.ctx.stroke();
       this.ctx.setLineDash([]);
-      this.ctx.fillStyle = Tokens.TEXT_TERTIARY;
+      this.ctx.fillStyle = this.dark ? '#AEBFBD' : '#53666B';
       this.ctx.textAlign = 'right';
       this.ctx.fillText(axisLabel(maxQ - (maxQ - minQ) * ratio), padLeft - 6, gy + 3);
     }
@@ -448,7 +449,7 @@ export struct PowerScreen {
       let bx: number = cx - bubbleW / 2;
       bx = Math.max(padLeft, Math.min(padLeft + plotW - bubbleW, bx));
       const by: number = Math.max(0, cy - bubbleH - 12);
-      this.ctx.fillStyle = Tokens.tint(Tokens.TEXT_PRIMARY, 0.88);
+      this.ctx.fillStyle = Tokens.tint(Tokens.PRINT_PRIMARY, 0.88);
       this.ctx.fillRect(bx, by, bubbleW, bubbleH);
       this.ctx.fillStyle = '#FFFFFF';
       this.ctx.textAlign = 'center';
@@ -456,7 +457,7 @@ export struct PowerScreen {
     }
 
     // 横轴标签
-    this.ctx.fillStyle = Tokens.TEXT_TERTIARY;
+    this.ctx.fillStyle = this.dark ? '#AEBFBD' : '#53666B';
     this.ctx.font = '10vp sans-serif';
     this.ctx.textAlign = 'left';
     this.ctx.fillText(shortTime(t0), padLeft, h - 5);
@@ -470,7 +471,7 @@ export struct PowerScreen {
       .fontSize(Tokens.F_CAPTION)
       .fontColor(this.pickBuilding === building ? '#FFFFFF' : Tokens.TEXT_SECONDARY)
       .padding({ left: 12, right: 12, top: 8, bottom: 8 })
-      .backgroundColor(this.pickBuilding === building ? Tokens.MIST_TEAL : Tokens.CONTROL)
+      .backgroundColor(this.pickBuilding === building ? Tokens.FILL_TEAL : Tokens.CONTROL)
       .borderRadius(Tokens.RADIUS_PILL)
       .margin({ right: 8 })
       .onClick(() => {
@@ -493,7 +494,7 @@ export struct PowerScreen {
     .width('31%')
     .padding({ top: 12, bottom: 12 })
     .margin({ bottom: 8 })
-    .backgroundColor(this.sel === info.rv ? Tokens.MIST_TEAL : Tokens.CONTROL)
+    .backgroundColor(this.sel === info.rv ? Tokens.FILL_TEAL : Tokens.CONTROL)
     .borderRadius(Tokens.RADIUS_CARD)
     .onClick(() => {
       this.pickRoom(info.rv);
@@ -509,7 +510,7 @@ export struct PowerScreen {
       .textAlign(TextAlign.Center)
       .height(30)
       .layoutWeight(1)
-      .backgroundColor(this.rangeKey === range.key ? Tokens.SLATE_BLUE : Color.Transparent)
+      .backgroundColor(this.rangeKey === range.key ? Tokens.FILL_BLUE : Color.Transparent)
       .borderRadius(Tokens.RADIUS_PILL)
       .onClick(() => {
         this.onRange(range.key);
@@ -524,7 +525,7 @@ export struct PowerScreen {
       .textAlign(TextAlign.Center)
       .constraintSize({ minWidth: 42 })
       .height(30)
-      .backgroundColor(this.low === value ? Tokens.WARM_SAND : Tokens.CONTROL_SOFT)
+      .backgroundColor(this.low === value ? Tokens.FILL_SAND : Tokens.CONTROL_SOFT)
       .borderRadius(Tokens.RADIUS_PILL)
       .margin({ right: 6, bottom: 6 })
       .onClick(() => {
@@ -533,7 +534,7 @@ export struct PowerScreen {
   }
 
   @Builder
-  metricTile(caption: string, value: string, unit: string, bg: string, fg: string) {
+  metricTile(caption: string, value: string, unit: string, bg: ResourceColor, fg: ResourceColor) {
     Column() {
       Row() {
         Text(value)
@@ -564,7 +565,7 @@ export struct PowerScreen {
   }
 
   @Builder
-  metaTag(text: string, fg: string, bg: string) {
+  metaTag(text: string, fg: ResourceColor, bg: ResourceColor) {
     Text(text)
       .fontSize(Tokens.F_CAPTION)
       .fontColor(fg)
@@ -587,7 +588,7 @@ export struct PowerScreen {
       Text(PowerStats.comparePercentText(this.compare))
         .fontSize(Tokens.F_CAPTION)
         .fontWeight(FontWeight.Bold)
-        .fontColor(this.compare.deltaPct <= 0 ? Tokens.MIST_TEAL : Tokens.WARM_SAND)
+        .fontColor(this.compare.deltaPct <= 0 ? Tokens.INK_TEAL : Tokens.INK_SAND)
     }
     .alignItems(VerticalAlign.Center)
     .padding({ left: 8, right: 8, top: 4, bottom: 4 })
@@ -636,7 +637,7 @@ export struct PowerScreen {
           .layoutWeight(1)
         Text('切换')
           .fontSize(Tokens.F_CAPTION)
-          .fontColor(Tokens.SLATE_BLUE)
+          .fontColor(Tokens.INK_BLUE)
           .onClick(() => {
             this.picking = true;
           })
@@ -647,7 +648,7 @@ export struct PowerScreen {
         Text(PowerStats.fmtMain(this.quantity(), this.hasValue()))
           .fontSize(52)
           .fontWeight(FontWeight.Bold)
-          .fontColor(this.isLow() ? Tokens.DANGER : Tokens.TEXT_PRIMARY)
+          .fontColor(this.isLow() ? Tokens.INK_DANGER : Tokens.TEXT_PRIMARY)
         Text(this.row !== undefined ? this.row.unit : '度')
           .fontSize(Tokens.F_LABEL)
           .fontColor(Tokens.TEXT_TERTIARY)
@@ -658,7 +659,7 @@ export struct PowerScreen {
             .fontSize(Tokens.F_CAPTION)
             .fontColor('#FFFFFF')
             .padding({ left: 8, right: 8, top: 2, bottom: 2 })
-            .backgroundColor(Tokens.DANGER)
+            .backgroundColor(Tokens.FILL_DANGER)
             .borderRadius(6)
         }
       }
@@ -691,7 +692,7 @@ export struct PowerScreen {
         if (this.windowRecharges().length > 0) {
           Text('充值 ' + this.windowRecharges().length)
             .fontSize(Tokens.F_CAPTION)
-            .fontColor(Tokens.WARM_SAND)
+            .fontColor(Tokens.INK_SAND)
             .padding({ left: 8, right: 8, top: 2, bottom: 2 })
             .backgroundColor(Tokens.tint(Tokens.WARM_SAND, 0.12))
             .borderRadius(Tokens.RADIUS_PILL)
@@ -699,7 +700,7 @@ export struct PowerScreen {
         }
         Text(this.cursorText.length > 0 ? this.cursorText : (this.stats.n + ' 个采样'))
           .fontSize(Tokens.F_CAPTION)
-          .fontColor(this.cursorText.length > 0 ? Tokens.SLATE_BLUE : Tokens.TEXT_TERTIARY)
+          .fontColor(this.cursorText.length > 0 ? Tokens.INK_BLUE : Tokens.TEXT_TERTIARY)
       }
       .width('100%')
 
@@ -739,12 +740,12 @@ export struct PowerScreen {
 
       Row({ space: 8 }) {
         this.metricTile(this.range().dropLabel, PowerStats.fmtDrop(this.stats.drop, this.stats.valid),
-          '度', Tokens.TINT_TEAL, Tokens.MIST_TEAL)
+          '度', Tokens.TINT_TEAL, Tokens.INK_TEAL)
         this.metricTile('日均消耗',
           PowerStats.fmtRate(this.estimate.valid ? this.estimate.ratePerDay : this.stats.perDay,
-            this.estimate.valid || this.stats.valid), '度/天', Tokens.TINT_SAND, Tokens.WARM_SAND)
+            this.estimate.valid || this.stats.valid), '度/天', Tokens.TINT_SAND, Tokens.INK_SAND)
         this.metricTile('预计可用', this.estimate.valid ? this.estimateDays.toFixed(1) : '—',
-          this.estimate.valid ? '天' : '', Tokens.TINT_BLUE, Tokens.SLATE_BLUE)
+          this.estimate.valid ? '天' : '', Tokens.TINT_BLUE, Tokens.INK_BLUE)
       }
       .width('100%')
       .margin({ top: 10 })
@@ -807,7 +808,7 @@ export struct PowerScreen {
         Text(this.low + ' 度')
           .fontSize(Tokens.F_TITLE)
           .fontWeight(FontWeight.Bold)
-          .fontColor(Tokens.WARM_SAND)
+          .fontColor(Tokens.INK_SAND)
       }
       .width('100%')
       .alignItems(VerticalAlign.Center)
@@ -932,7 +933,7 @@ export struct PowerScreen {
             if (this.errorMsg.length > 0) {
               Text(this.errorMsg)
                 .fontSize(Tokens.F_CAPTION)
-                .fontColor(Tokens.WARM_SAND)
+                .fontColor(Tokens.INK_SAND)
                 .width('100%')
                 .margin({ top: 8 })
             }

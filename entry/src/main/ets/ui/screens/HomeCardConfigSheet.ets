@@ -46,7 +46,7 @@ export struct HomeCardConfigSheet {
     Stack({ alignContent: Alignment.Center }) {
       SymbolGlyph(AppSymbols.MINUS)
         .fontSize(16)
-        .fontColor([Tokens.DANGER])
+        .fontColor([Tokens.INK_DANGER])
         .renderingStrategy(SymbolRenderingStrategy.MULTIPLE_OPACITY)
     }
     .width(36)
@@ -149,10 +149,10 @@ export struct HomeCardConfigSheet {
         Row({ space: 4 }) {
           SymbolGlyph(AppSymbols.RESET)
             .fontSize(14)
-            .fontColor([Tokens.SLATE_BLUE])
+            .fontColor([Tokens.INK_BLUE])
           Text('默认')
             .fontSize(Tokens.F_CAPTION)
-            .fontColor(Tokens.SLATE_BLUE)
+            .fontColor(Tokens.INK_BLUE)
         }
         .padding({ left: 10, right: 10, top: 7, bottom: 7 })
         .borderRadius(Tokens.RADIUS_PILL)
@@ -217,7 +217,7 @@ export struct HomeCardConfigSheet {
         .height(44)
         .fontSize(Tokens.F_BODY)
         .fontColor('#FFFFFF')
-        .backgroundColor(Tokens.MIST_TEAL)
+        .backgroundColor(Tokens.FILL_TEAL)
         .borderRadius(Tokens.RADIUS_PILL)
         .margin({ top: 8, bottom: 12 })
         .onClick(() => {

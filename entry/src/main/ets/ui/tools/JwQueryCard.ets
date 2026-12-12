@@ -121,7 +121,7 @@ export struct JwQueryCard {
         .fontSize(Tokens.F_CAPTION).fontColor(Tokens.TEXT_TERTIARY)
       TextInput({ text: this.pwd, placeholder: '教务密码' }).type(InputType.Password).maxLength(128)
         .onChange((v: string) => { this.pwd = v; })
-      Button('查询我的教务').enabled(!this.busy && this.pwd.length > 0).backgroundColor(Tokens.MIST_TEAL)
+      Button('查询我的教务').enabled(!this.busy && this.pwd.length > 0).backgroundColor(Tokens.FILL_TEAL).fontColor(Color.White)
         .onClick(() => { this.start(); })
       if (this.message.length > 0) { Text(this.message).fontSize(Tokens.F_CAPTION).fontColor(Tokens.TEXT_PRIMARY) }
       if (this.parts.length > 0 && this.selected < 0) {
@@ -189,7 +189,7 @@ export struct JwQueryCard {
         ForEach(this.rows().slice(this.page * 20, this.page * 20 + 20), (item: JwRow) => {
           Column({ space: 4 }) {
             Text(item.title).fontWeight(FontWeight.Bold).fontColor(Tokens.TEXT_PRIMARY)
-            if (item.highlight.length > 0) { Text(item.highlight).fontColor(Tokens.MIST_TEAL) }
+            if (item.highlight.length > 0) { Text(item.highlight).fontColor(Tokens.INK_TEAL) }
             if (item.detail.length > 0) { Text(item.detail).fontSize(Tokens.F_CAPTION).fontColor(Tokens.TEXT_PRIMARY) }
             Divider()
           }.width('100%').alignItems(HorizontalAlign.Start)

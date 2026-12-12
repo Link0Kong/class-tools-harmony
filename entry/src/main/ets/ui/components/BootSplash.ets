@@ -125,7 +125,7 @@ export struct BootSplash {
       Rect()
         .width('100%')
         .height('100%')
-        .fill('#F7F8F8')
+        .fill(Tokens.BG)
         .opacity(this.bgAlpha)
 
       Stack() {
@@ -144,11 +144,11 @@ export struct BootSplash {
         Text('枫丹工具箱')
           .fontSize(20)
           .fontWeight(FontWeight.Bold)
-          .fontColor('#303A35')
+          .fontColor(Tokens.TEXT_PRIMARY)
           .letterSpacing(1)
         Text('MONET TOOLBOX')
           .fontSize(9)
-          .fontColor('#7A8A83')
+          .fontColor(Tokens.TEXT_TERTIARY)
           .letterSpacing(2.4)
       }
       .translate({ y: 88 })

@@ -77,7 +77,7 @@ export struct RosterScreen {
         .fontColor(this.category === category ? '#E8F2EF' : Tokens.TEXT_TERTIARY)
     }
     .padding({ left: 14, right: 14, top: 8, bottom: 8 })
-    .backgroundColor(this.category === category ? Tokens.MIST_TEAL : Tokens.CONTROL)
+    .backgroundColor(this.category === category ? Tokens.FILL_TEAL : Tokens.CONTROL)
     .borderRadius(Tokens.RADIUS_PILL)
     .onClick(() => {
       this.category = category;
@@ -105,7 +105,7 @@ export struct RosterScreen {
       if (entry.badge.length > 0) {
         Text(entry.badge)
           .fontSize(Tokens.F_CAPTION)
-          .fontColor(Tokens.MIST_TEAL)
+          .fontColor(Tokens.INK_TEAL)
           .padding({ left: 8, right: 8, top: 4, bottom: 4 })
           .backgroundColor(Tokens.TINT_TEAL)
           .borderRadius(Tokens.RADIUS_PILL)
@@ -143,7 +143,7 @@ export struct RosterScreen {
               .fontColor(Tokens.TEXT_SECONDARY)
               .textAlign(TextAlign.Center)
             Button('重试')
-              .backgroundColor(Tokens.MIST_TEAL)
+              .backgroundColor(Tokens.FILL_TEAL)
               .fontColor('#FFFFFF')
               .height(40)
               .borderRadius(Tokens.RADIUS_PILL)

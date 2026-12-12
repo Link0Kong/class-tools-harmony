@@ -222,7 +222,7 @@ export struct DiagScreen {
                 + ' · 注意 ' + this.summary.warnCount()
                 + ' · 异常 ' + this.summary.failCount())
                 .fontSize(Tokens.F_CAPTION)
-                .fontColor(this.summary.overall() === DiagStatus.PASS ? Tokens.MIST_TEAL : Tokens.WARM_SAND)
+                .fontColor(this.summary.overall() === DiagStatus.PASS ? Tokens.INK_TEAL : Tokens.INK_SAND)
             }
             .width('100%')
 
@@ -255,7 +255,7 @@ export struct DiagScreen {
             if (this.errorMsg.length > 0) {
               Text(this.errorMsg)
                 .fontSize(Tokens.F_CAPTION)
-                .fontColor(Tokens.WARM_SAND)
+                .fontColor(Tokens.INK_SAND)
                 .width('100%')
                 .margin({ top: 8 })
             }

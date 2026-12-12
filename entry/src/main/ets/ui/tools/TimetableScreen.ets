@@ -44,6 +44,19 @@ const COURSE_FG: string[] = [
   '#3B5578', '#625A33', '#5D4250', '#39604E'
 ];
 
+const COURSE_DARK_BG: string[] = [
+  '#2A3C4E', '#432D4B', '#304830', '#512E27',
+  '#544524', '#314047', '#4B2C3A', '#434B2D',
+  '#314742', '#4A392D', '#332E4A', '#543C24',
+  '#243B54', '#4F4729', '#45333B', '#30473B'
+];
+const COURSE_DARK_FG: string[] = [
+  '#CCD4DC', '#D5CED9', '#CED9D1', '#DBCECD',
+  '#DED8CA', '#CDD7DA', '#DACDD3', '#D7DCCB',
+  '#CCDBD9', '#DBD2CD', '#CFCED9', '#DDD3CB',
+  '#CAD2DD', '#DCD9CB', '#D8CFD4', '#CDDBD4'
+];
+
 /** 「全部课程」分组项（与小程序 groups 同口径）。 */
 class TtGroupItem {
   name: string = '';
@@ -51,8 +64,6 @@ class TtGroupItem {
   teachers: string[] = [];
   rooms: string[] = [];
   meta: string = '';
-  bg: string = '';
-  fg: string = '';
   course: Course = new Course();
 }
 
@@ -69,6 +80,7 @@ class TtGroupItem {
  */
 @Component
 export struct TimetableScreen {
+  @StorageProp('immersiveToolDark') private dark: boolean = false;
   @Prop focus: TimetableFocus | undefined = undefined;
   private focusApplied: boolean = false;
   private detailBack: () => boolean = () => {
@@ -290,11 +302,11 @@ export struct TimetableScreen {
   }
 
   private courseBg(name: string): string {
-    return COURSE_BG[this.colorIndexOf(name)];
+    return (this.dark ? COURSE_DARK_BG : COURSE_BG)[this.colorIndexOf(name)];
   }
 
   private courseFg(name: string): string {
-    return COURSE_FG[this.colorIndexOf(name)];
+    return (this.dark ? COURSE_DARK_FG : COURSE_FG)[this.colorIndexOf(name)];
   }
 
   private metaOf(course: Course): string {
@@ -330,8 +342,6 @@ export struct TimetableScreen {
         group = new TtGroupItem();
         group.name = key;
         group.course = course;
-        group.bg = this.courseBg(key);
-        group.fg = this.courseFg(key);
         map.set(key, group);
         out.push(group);
       }
@@ -591,7 +601,7 @@ export struct TimetableScreen {
         .width(39)
         .height(28)
         .margin({ left: 3, top: 3 })
-        .backgroundColor('#FFFFFF')
+        .backgroundColor(Tokens.CARD_STRONG)
         .borderRadius(8)
         .shadow({ radius: 4, color: '#1A3D4A46', offsetX: 0, offsetY: 1 })
         .translate({ x: this.viewMode === 'week' ? 0 : 39 })
@@ -601,7 +611,7 @@ export struct TimetableScreen {
         Text('周')
           .fontSize(12)
           .fontWeight(FontWeight.Bold)
-          .fontColor(this.viewMode === 'week' ? Tokens.MIST_TEAL : Tokens.TEXT_SECONDARY)
+          .fontColor(this.viewMode === 'week' ? Tokens.INK_TEAL : Tokens.TEXT_SECONDARY)
           .width(39)
           .height(34)
           .textAlign(TextAlign.Center)
@@ -612,7 +622,7 @@ export struct TimetableScreen {
         Text('日')
           .fontSize(12)
           .fontWeight(FontWeight.Bold)
-          .fontColor(this.viewMode === 'day' ? Tokens.MIST_TEAL : Tokens.TEXT_SECONDARY)
+          .fontColor(this.viewMode === 'day' ? Tokens.INK_TEAL : Tokens.TEXT_SECONDARY)
           .width(39)
           .height(34)
           .textAlign(TextAlign.Center)
@@ -624,7 +634,7 @@ export struct TimetableScreen {
     }
     .width(84)
     .height(34)
-    .backgroundColor(Tokens.tint(Tokens.TEXT_PRIMARY, 0.06))
+    .backgroundColor(Tokens.RECESSED)
     .borderRadius(10)
   }
 
@@ -660,7 +670,7 @@ export struct TimetableScreen {
     Text(label)
       .fontSize(12)
       .fontWeight(FontWeight.Medium)
-      .fontColor(accent ? Tokens.MIST_TEAL : Tokens.TEXT_SECONDARY)
+      .fontColor(accent ? Tokens.INK_TEAL : Tokens.TEXT_SECONDARY)
       .height(30)
       .padding({ left: 14, right: 14 })
       .backgroundColor(accent ? Tokens.tint(Tokens.MIST_TEAL, 0.10) : Tokens.CONTROL)
@@ -698,7 +708,7 @@ export struct TimetableScreen {
 
       Text(this.snapshot !== undefined ? this.snapshot.c.length + ' 门 · ' + this.source : this.source)
         .fontSize(10)
-        .fontColor(this.errorMsg.length > 0 ? Tokens.WARM_SAND : Tokens.TEXT_TERTIARY)
+        .fontColor(this.errorMsg.length > 0 ? Tokens.INK_SAND : Tokens.TEXT_TERTIARY)
         .maxLines(1)
         .textOverflow({ overflow: TextOverflow.Ellipsis })
     }
@@ -714,11 +724,11 @@ export struct TimetableScreen {
         Text(session.state === SessionState.ONGOING ? '正在上课' : '下一节')
           .fontSize(10)
           .fontWeight(FontWeight.Bold)
-          .fontColor(Tokens.MIST_TEAL)
+          .fontColor(Tokens.INK_TEAL)
         Text(session.startText)
           .fontSize(20)
           .fontWeight(FontWeight.Bold)
-          .fontColor(Tokens.tint(Tokens.MIST_TEAL, 0.92))
+          .fontColor(Tokens.INK_TEAL)
           .margin({ top: 2 })
       }
       .width(64)
@@ -749,7 +759,7 @@ export struct TimetableScreen {
         if (session.state === SessionState.ONGOING && this.plan.next && this.plan.next.dayOffset === 0 &&
           this.plan.next.name === session.name && this.plan.next.start === session.start && this.plan.next.end === session.end) {
           Text('下一节 ' + this.plan.next.startText + ' 上课')
-            .fontSize(11).fontColor(Tokens.MIST_TEAL).margin({ top: 3 })
+            .fontSize(11).fontColor(Tokens.INK_TEAL).margin({ top: 3 })
         }
       }
       .layoutWeight(1)
@@ -760,8 +770,8 @@ export struct TimetableScreen {
     .linearGradient({
       angle: 135,
       colors: [
-        ['#EAF4EF', 0.0],
-        ['#F8F1E9', 1.0]
+        [Tokens.TINT_TEAL, 0.0],
+        [Tokens.TINT_SAND, 1.0]
       ]
     })
     .borderRadius(14)
@@ -793,17 +803,17 @@ export struct TimetableScreen {
       Text(TtPeriods.DAY_LABELS[day].substring(1))
         .fontSize(11)
         .fontWeight(FontWeight.Bold)
-        .fontColor(this.isToday(day) ? Tokens.MIST_TEAL : Tokens.TEXT_SECONDARY)
+        .fontColor(this.isToday(day) ? Tokens.INK_TEAL : Tokens.TEXT_SECONDARY)
       Row({ space: 3 }) {
         Text('' + this.dateAt(day).getDate())
           .fontSize(9)
           .fontWeight(FontWeight.Medium)
-          .fontColor(this.isToday(day) ? Tokens.MIST_TEAL : Tokens.TEXT_TERTIARY)
+          .fontColor(this.isToday(day) ? Tokens.INK_TEAL : Tokens.TEXT_TERTIARY)
         if (this.isToday(day)) {
           Text('今天')
             .fontSize(8)
             .fontWeight(FontWeight.Bold)
-            .fontColor(Tokens.MIST_TEAL)
+            .fontColor(Tokens.INK_TEAL)
             .padding({ left: 4, right: 4, top: 1, bottom: 1 })
             .backgroundColor(Tokens.tint(Tokens.MIST_TEAL, 0.12))
             .borderRadius(Tokens.RADIUS_PILL)
@@ -840,9 +850,8 @@ export struct TimetableScreen {
         .width('100%')
       if (course.room.length > 0 && course.end > course.start) {
         Text(TtCalendar.roomShort(course.room))
-          .fontSize(8)
+          .fontSize(9)
           .fontColor(this.courseFg(course.name))
-          .opacity(0.78)
           .maxLines(1)
           .textOverflow({ overflow: TextOverflow.Ellipsis })
           .width('100%')
@@ -850,9 +859,8 @@ export struct TimetableScreen {
       }
       if (course.end > course.start && this.colWidth() >= 62) {
         Text('第' + course.start + '-' + course.end + '节')
-          .fontSize(8)
+          .fontSize(9)
           .fontColor(this.courseFg(course.name))
-          .opacity(0.7)
           .maxLines(1)
           .width('100%')
           .margin({ top: 1 })
@@ -887,7 +895,7 @@ export struct TimetableScreen {
             .width('100%')
             .height(ROW_H - 2)
             .margin({ top: 1, bottom: 1 })
-            .backgroundColor(this.isToday(day) ? Tokens.tint(Tokens.MIST_TEAL, 0.06) : '#FBFCFB')
+            .backgroundColor(this.isToday(day) ? Tokens.tint(Tokens.MIST_TEAL, 0.06) : Tokens.CONTROL_SOFT)
             .borderRadius(7)
         }, (period: number) => 'cell_' + day + '_' + period)
       }
@@ -942,7 +950,7 @@ export struct TimetableScreen {
             .width(TIME_W)
             .height(ROW_H)
             .justifyContent(FlexAlign.Center)
-            .backgroundColor('#F4F7F4')
+            .backgroundColor(Tokens.RECESSED)
             .borderRadius(7)
             .margin({ top: 1, bottom: 1 })
           }, (period: number) => 'tp_' + period)
@@ -983,8 +991,8 @@ export struct TimetableScreen {
       Text(TtPeriods.DAY_LABELS[index].substring(1))
         .fontSize(12)
         .fontWeight(FontWeight.Bold)
-        .fontColor(this.dayIdx === index ? Tokens.MIST_TEAL
-          : (index === this.todayIdx() && this.weekOffset === 0 ? Tokens.MIST_TEAL : Tokens.TEXT_SECONDARY))
+        .fontColor(this.dayIdx === index ? Tokens.INK_TEAL
+          : (index === this.todayIdx() && this.weekOffset === 0 ? Tokens.INK_TEAL : Tokens.TEXT_SECONDARY))
       Text('' + this.dateAt(index).getDate())
         .fontSize(9)
         .fontColor(Tokens.TEXT_TERTIARY)
@@ -993,7 +1001,7 @@ export struct TimetableScreen {
         Column()
           .width(4)
           .height(4)
-          .backgroundColor(Tokens.MIST_TEAL)
+          .backgroundColor(Tokens.INK_TEAL)
           .borderRadius(2)
           .margin({ top: 3 })
       } else {
@@ -1067,7 +1075,7 @@ export struct TimetableScreen {
           .fontSize(9)
           .fontColor(Tokens.TEXT_TERTIARY)
           .padding({ left: 8, right: 8, top: 1, bottom: 1 })
-          .backgroundColor(Tokens.tint(Tokens.TEXT_PRIMARY, 0.04))
+          .backgroundColor(Tokens.RECESSED)
           .borderRadius(Tokens.RADIUS_PILL)
           .margin({ top: 5 })
       }
@@ -1161,7 +1169,7 @@ export struct TimetableScreen {
       Column()
         .width(7)
         .height(7)
-        .backgroundColor(group.fg)
+        .backgroundColor(this.courseFg(group.name))
         .borderRadius(3)
         .margin({ top: 6 })
 
@@ -1180,7 +1188,7 @@ export struct TimetableScreen {
               .fontSize(9)
               .fontColor(Tokens.TEXT_SECONDARY)
               .padding({ left: 7, right: 7, top: 1, bottom: 1 })
-              .backgroundColor(Tokens.tint(Tokens.TEXT_PRIMARY, 0.05))
+              .backgroundColor(Tokens.RECESSED)
               .borderRadius(Tokens.RADIUS_PILL)
               .margin({ right: 5, top: 4 })
           }, (pill: string) => group.name + '_' + pill)
@@ -1216,14 +1224,14 @@ export struct TimetableScreen {
         Text('全部课程')
           .fontSize(12)
           .fontWeight(FontWeight.Medium)
-          .fontColor(Tokens.MIST_TEAL)
+          .fontColor(Tokens.INK_TEAL)
         Text(this.groups.length + ' 门')
           .fontSize(10)
           .fontColor(Tokens.TEXT_TERTIARY)
         Blank()
         Text('⌄')
           .fontSize(13)
-          .fontColor(Tokens.MIST_TEAL)
+          .fontColor(Tokens.INK_TEAL)
           .rotate({ angle: this.allOpen ? 180 : 0 })
           .animation({ duration: Motion.NORMAL, curve: Motion.ease() })
       }
@@ -1382,14 +1390,14 @@ export struct TimetableScreen {
         Blank()
         Text('分享')
           .fontSize(Tokens.F_CAPTION)
-          .fontColor(Tokens.SLATE_BLUE)
+          .fontColor(Tokens.INK_BLUE)
           .padding({ left: 8, right: 8, top: 6, bottom: 6 })
           .onClick(() => {
             this.shareCourse();
           })
         Text('关闭')
           .fontSize(Tokens.F_CAPTION)
-          .fontColor(Tokens.SLATE_BLUE)
+          .fontColor(Tokens.INK_BLUE)
           .onClick(() => {
             this.closeCourse();
           })
@@ -1437,7 +1445,7 @@ export struct TimetableScreen {
             .accessibilityText('在地图查看教室')
             .height(44)
             .width(44)
-            .backgroundColor(Tokens.MIST_TEAL)
+            .backgroundColor(Tokens.FILL_TEAL)
             .fontColor('#FFFFFF')
             .margin({ top: 10 })
             .onClick(() => {
@@ -1476,7 +1484,7 @@ export struct TimetableScreen {
             .fontColor(Tokens.TEXT_TERTIARY)
         }
         Button(this.errorMsg.length > 0 ? '重试' : '刷新')
-          .backgroundColor(Tokens.MIST_TEAL)
+          .backgroundColor(Tokens.FILL_TEAL)
           .fontColor('#FFFFFF')
           .height(38)
           .borderRadius(Tokens.RADIUS_PILL)
@@ -1536,7 +1544,7 @@ export struct TimetableScreen {
           .layoutWeight(1)
         Text('教务系统')
           .fontSize(10)
-          .fontColor(Tokens.SLATE_BLUE)
+          .fontColor(Tokens.INK_BLUE)
           .onClick(() => {
             this.openJw();
           })

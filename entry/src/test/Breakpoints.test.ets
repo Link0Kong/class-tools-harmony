@@ -86,10 +86,8 @@ export default function breakpointsTest() {
       const g: number = parseInt(bar.substring(3, 5), 16);
       const b: number = parseInt(bar.substring(5, 7), 16);
       expect((r + g + b) / 3 > 240).assertTrue();
-      // 底栏用发丝线而不是黑影：分隔线是浅灰。
-      const divider: string = Tokens.DIVIDER;
-      const dr: number = parseInt(divider.substring(1, 3), 16);
-      expect(dr > 200).assertTrue();
+      // 分隔线与底色使用独立的系统颜色资源。
+      expect(Tokens.DIVIDER.id === Tokens.BG.id).assertFalse();
     });
 
     it('tool_description_two_lines_capacity', 0, () => {

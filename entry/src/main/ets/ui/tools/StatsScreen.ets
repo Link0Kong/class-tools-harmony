@@ -174,7 +174,7 @@ export struct StatsScreen {
       .textAlign(TextAlign.Center)
       .height(30)
       .layoutWeight(1)
-      .backgroundColor(this.range === value ? Tokens.MIST_TEAL : Color.Transparent)
+      .backgroundColor(this.range === value ? Tokens.FILL_TEAL : Color.Transparent)
       .borderRadius(Tokens.RADIUS_PILL)
       .onClick(() => {
         this.selectRange(value);
@@ -253,7 +253,7 @@ export struct StatsScreen {
         .width('100%')
         .height(4)
         .borderRadius(2)
-        .backgroundColor(Tokens.tint(Tokens.TEXT_PRIMARY, 0.08))
+        .backgroundColor(Tokens.RECESSED)
       Row()
         .width(this.percentWidth(percent))
         .height(4)
@@ -295,7 +295,7 @@ export struct StatsScreen {
               .width('100%')
               .height(this.barHeight(point))
               .borderRadius(3)
-              .backgroundColor(point.highlight ? Tokens.WARM_SAND : Tokens.MIST_TEAL)
+              .backgroundColor(point.highlight ? Tokens.INK_SAND : Tokens.INK_TEAL)
               .opacity(point.count > 0 ? 1 : 0.22)
           }
           .layoutWeight(1)
@@ -324,7 +324,7 @@ export struct StatsScreen {
           ForEach(this.report.trend, (point: VisitTrendPoint) => {
             Text(point.label)
               .fontSize(9)
-              .fontColor(point.highlight ? Tokens.WARM_SAND : Tokens.TEXT_TERTIARY)
+              .fontColor(point.highlight ? Tokens.INK_SAND : Tokens.TEXT_TERTIARY)
               .layoutWeight(1)
               .textAlign(TextAlign.Center)
               .maxLines(1)
@@ -371,7 +371,7 @@ export struct StatsScreen {
       .height(10)
       .borderRadius(5)
       .clip(true)
-      .backgroundColor(Tokens.tint(Tokens.TEXT_PRIMARY, 0.08))
+      .backgroundColor(Tokens.RECESSED)
       .margin({ top: Tokens.SPACE_8 })
 
       ForEach(this.report.clients, (item: VisitClientCount) => {
@@ -535,7 +535,7 @@ export struct StatsScreen {
   }
 
   @Builder
-  tag(text: string, color: string) {
+  tag(text: string, color: ResourceColor) {
     Text(text)
       .fontSize(10)
       .fontColor(color)
@@ -543,7 +543,7 @@ export struct StatsScreen {
       .textOverflow({ overflow: TextOverflow.Ellipsis })
       .constraintSize({ maxWidth: 190 })
       .padding({ left: 6, right: 6, top: 2, bottom: 2 })
-      .backgroundColor(Tokens.tint(color, 0.10))
+      .backgroundColor(Tokens.RECESSED)
       .borderRadius(Tokens.RADIUS_PILL)
       .margin({ right: Tokens.SPACE_4, bottom: Tokens.SPACE_4 })
   }
@@ -644,8 +644,8 @@ export struct StatsScreen {
           .width('100%')
 
           Flex({ wrap: FlexWrap.Wrap }) {
-            this.tag(account.lastClientLabel(), Tokens.MIST_TEAL)
-            this.tag(account.lastVerLabel(), Tokens.SLATE_BLUE)
+            this.tag(account.lastClientLabel(), Tokens.INK_TEAL)
+            this.tag(account.lastVerLabel(), Tokens.INK_BLUE)
             this.tag(account.lastDevLabel(), Tokens.TEXT_SECONDARY)
           }
           .width('100%')
@@ -659,7 +659,7 @@ export struct StatsScreen {
 
         Text(this.isExpanded(account) ? '收起' : '详情')
           .fontSize(Tokens.F_CAPTION)
-          .fontColor(Tokens.SLATE_BLUE)
+          .fontColor(Tokens.INK_BLUE)
           .padding({ left: Tokens.SPACE_6, top: Tokens.SPACE_2 })
       }
       .width('100%')
@@ -725,11 +725,11 @@ export struct StatsScreen {
     Column() {
       Text(this.errorMsg)
         .fontSize(Tokens.F_CAPTION)
-        .fontColor(Tokens.DANGER)
+        .fontColor(Tokens.INK_DANGER)
         .width('100%')
       Text('重试')
         .fontSize(Tokens.F_CAPTION)
-        .fontColor(Tokens.MIST_TEAL)
+        .fontColor(Tokens.INK_TEAL)
         .margin({ top: Tokens.SPACE_8 })
         .onClick(() => {
           this.refresh();

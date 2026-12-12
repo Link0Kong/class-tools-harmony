@@ -50,7 +50,7 @@ export struct AmbientBackdrop {
         .radialGradient({
           center: [this.cx(0.02), this.cy(0.0)],
           radius: this.spread(),
-          colors: [['#595E9E90', 0.0], ['#005E9E90', 1.0]]
+          colors: [[Tokens.HALO_TEAL, 0.0], ['#005E9E90', 1.0]]
         })
 
       // 右上：雾蓝
@@ -60,7 +60,7 @@ export struct AmbientBackdrop {
         .radialGradient({
           center: [this.cx(1.0), this.cy(0.18)],
           radius: this.spread() * 0.9,
-          colors: [['#477C9CC4', 0.0], ['#007C9CC4', 1.0]]
+          colors: [[Tokens.HALO_BLUE, 0.0], ['#007C9CC4', 1.0]]
         })
 
       // 中部偏左：淡紫（低端机去掉，减少全屏混合层数）
@@ -71,7 +71,7 @@ export struct AmbientBackdrop {
           .radialGradient({
             center: [this.cx(0.12), this.cy(0.55)],
             radius: this.spread() * 0.95,
-            colors: [['#2EA98BC9', 0.0], ['#00A98BC9', 1.0]]
+            colors: [[Tokens.HALO_LILAC, 0.0], ['#00A98BC9', 1.0]]
           })
       }
 
@@ -83,7 +83,7 @@ export struct AmbientBackdrop {
           .radialGradient({
             center: [this.cx(0.85), this.cy(0.95)],
             radius: this.spread(),
-            colors: [['#40D9B489', 0.0], ['#00D9B489', 1.0]]
+            colors: [[Tokens.HALO_SAND, 0.0], ['#00D9B489', 1.0]]
           })
       }
     }

@@ -152,7 +152,7 @@ export struct RollScreen {
       },
       secondaryButton: {
         value: '重置',
-        fontColor: Tokens.DANGER,
+        fontColor: Tokens.INK_DANGER,
         action: () => {
           this.reset();
         }
@@ -196,12 +196,12 @@ export struct RollScreen {
     this.showExport = true;
   }
 
-  private badgeColor(status: string): string {
+  private badgeColor(status: string): ResourceColor {
     if (status === RollStatus.DONE) {
-      return Tokens.MIST_TEAL;
+      return Tokens.INK_TEAL;
     }
     if (status === RollStatus.ABSENT) {
-      return Tokens.WARM_SAND;
+      return Tokens.INK_SAND;
     }
     return Tokens.TEXT_TERTIARY;
   }
@@ -212,7 +212,7 @@ export struct RollScreen {
       .fontSize(Tokens.F_CAPTION)
       .fontColor(this.scope === scope ? '#FFFFFF' : Tokens.TEXT_SECONDARY)
       .padding({ left: 14, right: 14, top: 6, bottom: 6 })
-      .backgroundColor(this.scope === scope ? Tokens.SLATE_BLUE : Tokens.CONTROL)
+      .backgroundColor(this.scope === scope ? Tokens.FILL_BLUE : Tokens.CONTROL)
       .borderRadius(Tokens.RADIUS_PILL)
       .margin({ right: 8 })
       .onClick(() => {
@@ -261,12 +261,12 @@ export struct RollScreen {
     return '未点';
   }
 
-  private tileColor(kind: string): string {
+  private tileColor(kind: string): ResourceColor {
     if (kind === 'done') {
-      return Tokens.MIST_TEAL;
+      return Tokens.INK_TEAL;
     }
     if (kind === 'absent') {
-      return Tokens.WARM_SAND;
+      return Tokens.INK_SAND;
     }
     return Tokens.TEXT_TERTIARY;
   }
@@ -286,9 +286,9 @@ export struct RollScreen {
 
       Text('到')
         .fontSize(Tokens.F_CAPTION)
-        .fontColor(row.status === RollStatus.DONE ? '#FFFFFF' : Tokens.MIST_TEAL)
+        .fontColor(row.status === RollStatus.DONE ? '#FFFFFF' : Tokens.INK_TEAL)
         .padding({ left: 12, right: 12, top: 6, bottom: 6 })
-        .backgroundColor(row.status === RollStatus.DONE ? Tokens.MIST_TEAL : Tokens.CONTROL)
+        .backgroundColor(row.status === RollStatus.DONE ? Tokens.FILL_TEAL : Tokens.CONTROL)
         .borderRadius(8)
         .margin({ right: 6 })
         .onClick(() => {
@@ -296,9 +296,9 @@ export struct RollScreen {
         })
       Text('假')
         .fontSize(Tokens.F_CAPTION)
-        .fontColor(row.status === RollStatus.ABSENT ? '#FFFFFF' : Tokens.WARM_SAND)
+        .fontColor(row.status === RollStatus.ABSENT ? '#FFFFFF' : Tokens.INK_SAND)
         .padding({ left: 12, right: 12, top: 6, bottom: 6 })
-        .backgroundColor(row.status === RollStatus.ABSENT ? Tokens.WARM_SAND : Tokens.CONTROL)
+        .backgroundColor(row.status === RollStatus.ABSENT ? Tokens.FILL_SAND : Tokens.CONTROL)
         .borderRadius(8)
         .onClick(() => {
           this.mark(row.seat, RollStatus.ABSENT);
@@ -336,7 +336,7 @@ export struct RollScreen {
           Blank()
           Text('编辑名单')
             .fontSize(Tokens.F_CAPTION)
-            .fontColor(Tokens.SLATE_BLUE)
+            .fontColor(Tokens.INK_BLUE)
             .padding({ left: 12, right: 12, top: 6, bottom: 6 })
             .backgroundColor(Tokens.CONTROL)
             .border({ width: 0.5, color: Tokens.CARD_EDGE })
@@ -384,7 +384,7 @@ export struct RollScreen {
         } else if (this.errorMsg.length > 0 && this.members.length === 0) {
           Text(this.errorMsg)
             .fontSize(Tokens.F_CAPTION)
-            .fontColor(Tokens.DANGER)
+            .fontColor(Tokens.INK_DANGER)
             .width('100%')
             .padding({ left: PageInsets.HORIZONTAL, right: PageInsets.HORIZONTAL,
             top: Tokens.GAP_LG, bottom: Tokens.GAP_LG })
@@ -425,11 +425,11 @@ export struct RollScreen {
               .fontColor(Tokens.TEXT_PRIMARY)
             Text(' 已选 ' + this.draftSeats.length + ' 人')
               .fontSize(Tokens.F_CAPTION)
-              .fontColor(Tokens.SLATE_BLUE)
+              .fontColor(Tokens.INK_BLUE)
             Blank()
             Text('取消')
               .fontSize(Tokens.F_CAPTION)
-              .fontColor(Tokens.SLATE_BLUE)
+              .fontColor(Tokens.INK_BLUE)
               .padding({ left: 10, right: 4, top: 4, bottom: 4 })
               .onClick(() => {
                 this.getUIContext().animateTo({ duration: Motion.FAST, curve: Motion.ease() }, () => {

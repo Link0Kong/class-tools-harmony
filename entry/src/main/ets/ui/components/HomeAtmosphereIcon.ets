@@ -26,6 +26,7 @@ export struct HomeAtmosphereIcon {
   @Prop @Watch('reset') scope: string = '';
   onTap: (scene: HomeAtmosphere) => boolean = () => false;
 
+  @StorageProp('immersiveToolDark') @Watch('onSceneChange') private dark: boolean = false;
   @State private tilt: number = 0;
   @State private glow: number = 0;
   @State private glowScale: number = 1;
@@ -134,7 +135,7 @@ export struct HomeAtmosphereIcon {
     if (detail ? !this.detailsReady : !this.ready) return;
     const ctx = detail ? this.details : this.canvas;
     ctx.clearRect(0, 0, 36, 36);
-    ctx.strokeStyle = this.warm() ? '#8C5B19' : Tokens.TEXT_SECONDARY;
+    ctx.strokeStyle = this.warm() ? (this.dark ? '#F1CA92' : '#8C5B19') : (this.dark ? '#C1CFCE' : '#495D62');
     ctx.fillStyle = this.warm() ? 'rgba(185,137,67,0.18)' : 'rgba(78,144,130,0.14)';
     ctx.lineWidth = 1.7;
     ctx.lineCap = 'round';
@@ -146,7 +147,7 @@ export struct HomeAtmosphereIcon {
       } else if (this.scene === HomeAtmosphere.Overcast) {
         this.line(10, 29, 26, 29, ctx);
       } else if (this.scene === HomeAtmosphere.PartlyCloudy) {
-        ctx.strokeStyle = '#8C5B19';
+        ctx.strokeStyle = this.dark ? '#F1CA92' : '#8C5B19';
         ctx.beginPath();
         ctx.arc(23, 13, 6, 1.06 * Math.PI, 2 * Math.PI);
         ctx.stroke();

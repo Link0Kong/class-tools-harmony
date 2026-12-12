@@ -183,7 +183,7 @@ export struct MeScreen {
       },
       secondaryButton: {
         value: '解绑',
-        fontColor: Tokens.DANGER,
+        fontColor: Tokens.INK_DANGER,
         action: () => {
           this.unbindHuawei(item.openId);
         }
@@ -394,7 +394,7 @@ export struct MeScreen {
     Row() {
       Text(title)
         .fontSize(Tokens.F_BODY)
-        .fontColor(danger ? Tokens.DANGER : Tokens.TEXT_PRIMARY)
+        .fontColor(danger ? Tokens.INK_DANGER : Tokens.TEXT_PRIMARY)
         .layoutWeight(1)
       Text(value)
         .fontSize(Tokens.F_LABEL)
@@ -414,7 +414,7 @@ export struct MeScreen {
         .layoutWeight(1)
       Text(this.notifySummary())
         .fontSize(Tokens.F_LABEL)
-        .fontColor(this.notifySettings.master ? Tokens.MIST_TEAL : Tokens.TEXT_TERTIARY)
+        .fontColor(this.notifySettings.master ? Tokens.INK_TEAL : Tokens.TEXT_TERTIARY)
         .margin({ right: Tokens.SPACE_4 })
       SymbolGlyph($r('sys.symbol.arrow_right'))
         .fontSize(16)
@@ -486,7 +486,7 @@ export struct MeScreen {
           Text(minutes + ' 分钟')
             .fontSize(Tokens.F_LABEL)
             .fontColor((duringBreak ? this.notifySettings.breakLeadMinutes : this.notifySettings.classLeadMinutes) === minutes ? '#FFFFFF' : Tokens.TEXT_SECONDARY)
-            .backgroundColor((duringBreak ? this.notifySettings.breakLeadMinutes : this.notifySettings.classLeadMinutes) === minutes ? Tokens.MIST_TEAL : '#FFFFFF')
+            .backgroundColor((duringBreak ? this.notifySettings.breakLeadMinutes : this.notifySettings.classLeadMinutes) === minutes ? Tokens.FILL_TEAL : Tokens.CONTROL)
             .border({ width: 1, color: (duringBreak ? this.notifySettings.breakLeadMinutes : this.notifySettings.classLeadMinutes) === minutes
               ? Tokens.MIST_TEAL : Tokens.DIVIDER })
             .borderRadius(Tokens.RADIUS_PILL)
@@ -511,7 +511,7 @@ export struct MeScreen {
         .width(38)
         .height(4)
         .borderRadius(2)
-        .backgroundColor('#DDE5E1')
+        .backgroundColor(Tokens.DIVIDER)
         .margin({ top: 8 })
 
       Row() {
@@ -529,9 +529,9 @@ export struct MeScreen {
         .layoutWeight(1)
         Text('完成')
           .fontSize(Tokens.F_LABEL)
-          .fontColor(Tokens.MIST_TEAL)
+          .fontColor(Tokens.INK_TEAL)
           .padding({ left: Tokens.SPACE_16, right: Tokens.SPACE_16, top: Tokens.GAP_SM, bottom: Tokens.GAP_SM })
-          .backgroundColor('#EEF5F2')
+          .backgroundColor(Tokens.TINT_TEAL)
           .borderRadius(Tokens.RADIUS_PILL)
           .onClick(() => {
             this.notifyOpen = false;
@@ -551,8 +551,8 @@ export struct MeScreen {
                   .fontColor(Tokens.TEXT_PRIMARY)
                 Text(this.pushOn ? '已开启' : '已关闭')
                   .fontSize(10)
-                  .fontColor(this.pushOn ? '#3F6F66' : Tokens.TEXT_TERTIARY)
-                  .backgroundColor(this.pushOn ? '#E4F0EB' : '#ECEFED')
+                  .fontColor(this.pushOn ? Tokens.INK_TEAL : Tokens.TEXT_TERTIARY)
+                  .backgroundColor(this.pushOn ? Tokens.TINT_TEAL : Tokens.RECESSED)
                   .borderRadius(Tokens.RADIUS_PILL)
                   .padding({ left: 8, right: 8, top: 2, bottom: 2 })
               }
@@ -573,7 +573,7 @@ export struct MeScreen {
           }
           .width('100%')
           .padding(Tokens.SPACE_16)
-          .backgroundColor(this.pushOn ? '#F1F7F4' : '#F5F7F6')
+          .backgroundColor(this.pushOn ? Tokens.TINT_TEAL : Tokens.CONTROL_SOFT)
           .borderRadius(18)
           .margin({ left: Tokens.SPACE_16, right: Tokens.SPACE_16, top: Tokens.SPACE_4 })
 
@@ -584,7 +584,7 @@ export struct MeScreen {
             this.notifySwitch('homeworkDue', '作业即将截止', '按下方提前时间提醒')
           }
           .width('100%')
-          .backgroundColor('#F7F8F8')
+          .backgroundColor(Tokens.BG)
           .borderRadius(16)
           .clip(true)
           .margin({ left: Tokens.SPACE_16, right: Tokens.SPACE_16 })
@@ -597,7 +597,7 @@ export struct MeScreen {
             this.classLeadRow(true)
           }
           .width('100%')
-          .backgroundColor('#F7F8F8')
+          .backgroundColor(Tokens.BG)
           .borderRadius(16)
           .clip(true)
           .margin({ left: Tokens.SPACE_16, right: Tokens.SPACE_16 })
@@ -611,7 +611,7 @@ export struct MeScreen {
             this.notifySwitch('noticeSignup', '活动开抢提醒', '报名开始时提前 5 分钟提醒')
           }
           .width('100%')
-          .backgroundColor('#F7F8F8')
+          .backgroundColor(Tokens.BG)
           .borderRadius(16)
           .clip(true)
           .margin({ left: Tokens.SPACE_16, right: Tokens.SPACE_16 })
@@ -625,7 +625,7 @@ export struct MeScreen {
             this.notifySwitch('waterDeduct', '水费扣除提醒', '抄表产生用量/水费时提醒')
           }
           .width('100%')
-          .backgroundColor('#F7F8F8')
+          .backgroundColor(Tokens.BG)
           .borderRadius(16)
           .clip(true)
           .margin({ left: Tokens.SPACE_16, right: Tokens.SPACE_16 })
@@ -646,7 +646,7 @@ export struct MeScreen {
                 Text(minutes >= 1440 ? '1 天' : (minutes >= 60 ? (minutes / 60) + ' 小时' : minutes + ' 分钟'))
                   .fontSize(Tokens.F_LABEL)
                   .fontColor(this.notifySettings.leadMinutes === minutes ? '#FFFFFF' : Tokens.TEXT_SECONDARY)
-                  .backgroundColor(this.notifySettings.leadMinutes === minutes ? Tokens.MIST_TEAL : '#FFFFFF')
+                  .backgroundColor(this.notifySettings.leadMinutes === minutes ? Tokens.FILL_TEAL : Tokens.CONTROL)
                   .border({ width: 1, color: this.notifySettings.leadMinutes === minutes
                     ? Tokens.MIST_TEAL : Tokens.DIVIDER })
                   .borderRadius(Tokens.RADIUS_PILL)
@@ -661,7 +661,7 @@ export struct MeScreen {
           }
           .width('100%')
           .padding(Tokens.SPACE_16)
-          .backgroundColor('#F7F8F8')
+          .backgroundColor(Tokens.BG)
           .borderRadius(16)
           .margin({ left: Tokens.SPACE_16, right: Tokens.SPACE_16 })
 
@@ -671,13 +671,13 @@ export struct MeScreen {
               '课前倒计时与演示上传可显示实况窗，限时投票显示在通知中心' :
               '系统实况窗未开启或设备不支持，提醒显示在通知中心')
           }
-          .width('100%').backgroundColor('#F7F8F8').borderRadius(16)
+          .width('100%').backgroundColor(Tokens.BG).borderRadius(16)
           .margin({ left: Tokens.SPACE_16, right: Tokens.SPACE_16 })
 
           this.notifySection('确认提醒效果')
           Column() {
             Button('系统通知设置').type(ButtonType.Normal).backgroundColor(Color.Transparent)
-              .fontColor(Tokens.SLATE_BLUE).onClick(async () => {
+              .fontColor(Tokens.INK_BLUE).onClick(async () => {
                 try {
                   const ctx = this.getUIContext().getHostContext() as common.UIAbilityContext;
                   await notificationManager.openNotificationSettingsWithResult(ctx);
@@ -695,13 +695,13 @@ export struct MeScreen {
               .fontSize(Tokens.F_LABEL)
               .fontWeight(FontWeight.Medium)
               .fontColor('#FFFFFF')
-              .backgroundColor(this.testBusy ? '#9DBDB4' : Tokens.MIST_TEAL)
+              .backgroundColor(this.testBusy ? Tokens.FILL_MUTED : Tokens.FILL_TEAL)
               .enabled(!this.testBusy)
               .onClick(() => {
                 this.sendTestNotice();
               })
             Button('测试 20 秒定时提醒').type(ButtonType.Normal).backgroundColor(Color.Transparent)
-              .fontColor(Tokens.SLATE_BLUE).enabled(!this.testBusy)
+              .fontColor(Tokens.INK_BLUE).enabled(!this.testBusy)
               .onClick(async () => {
                 this.testBusy = true;
                 showFeedback(this.getUIContext(), await NotifyCenter.testScheduled());
@@ -715,7 +715,7 @@ export struct MeScreen {
           }
           .width('100%')
           .padding(Tokens.SPACE_16)
-          .backgroundColor('#F7F8F8')
+          .backgroundColor(Tokens.BG)
           .borderRadius(16)
           .margin({ left: Tokens.SPACE_16, right: Tokens.SPACE_16 })
 
@@ -745,7 +745,7 @@ export struct MeScreen {
         .width(38)
         .height(4)
         .borderRadius(2)
-        .backgroundColor('#DDE5E1')
+        .backgroundColor(Tokens.DIVIDER)
         .margin({ top: 8 })
 
       Row() {
@@ -763,9 +763,9 @@ export struct MeScreen {
         .layoutWeight(1)
         Text('关闭')
           .fontSize(Tokens.F_LABEL)
-          .fontColor(Tokens.MIST_TEAL)
+          .fontColor(Tokens.INK_TEAL)
           .padding({ left: Tokens.SPACE_16, right: Tokens.SPACE_16, top: Tokens.GAP_SM, bottom: Tokens.GAP_SM })
-          .backgroundColor('#EEF5F2')
+          .backgroundColor(Tokens.TINT_TEAL)
           .borderRadius(Tokens.RADIUS_PILL)
           .onClick(() => {
             this.legalOpen = false;
@@ -793,14 +793,14 @@ export struct MeScreen {
       .alignItems(HorizontalAlign.Start)
       .width('100%')
       .padding(Tokens.SPACE_12)
-      .backgroundColor('#F1F7F4')
+      .backgroundColor(Tokens.TINT_TEAL)
       .borderRadius(14)
       .margin({ left: Tokens.SPACE_16, right: Tokens.SPACE_16, bottom: Tokens.GAP_SM })
 
       if (this.legalNotice.length > 0) {
         Text(this.legalNotice)
           .fontSize(Tokens.F_CAPTION)
-          .fontColor('#9C5147')
+          .fontColor(Tokens.INK_DANGER)
           .width('100%')
           .padding({ left: Tokens.SPACE_20, right: Tokens.SPACE_20, bottom: Tokens.GAP_SM })
       }
@@ -813,7 +813,7 @@ export struct MeScreen {
                 Text(section.heading)
                   .fontSize(section.level === 1 ? Tokens.F_BODY : Tokens.F_LABEL)
                   .fontWeight(section.level === 1 ? FontWeight.Medium : FontWeight.Normal)
-                  .fontColor(section.level === 1 ? Tokens.TEXT_PRIMARY : Tokens.MIST_TEAL)
+                  .fontColor(section.level === 1 ? Tokens.TEXT_PRIMARY : Tokens.INK_TEAL)
                   .width('100%')
                   .margin({ bottom: 6 })
               }
@@ -837,8 +837,8 @@ export struct MeScreen {
             .height(42)
             .fontSize(Tokens.F_LABEL)
             .fontWeight(FontWeight.Medium)
-            .fontColor(Tokens.MIST_TEAL)
-            .backgroundColor('#EEF5F2')
+            .fontColor(Tokens.INK_TEAL)
+            .backgroundColor(Tokens.TINT_TEAL)
             .margin({ top: Tokens.GAP_SM })
             .onClick(() => {
               this.openLegalOnline();
@@ -879,7 +879,7 @@ export struct MeScreen {
             Text(this.userName.length > 0 ? this.userName.substring(0, 1) : '?')
               .fontSize(22)
               .fontWeight(FontWeight.Medium)
-              .fontColor(Tokens.MIST_TEAL)
+              .fontColor(Tokens.INK_TEAL)
               .width(56)
               .height(56)
               .textAlign(TextAlign.Center)
@@ -895,7 +895,7 @@ export struct MeScreen {
                 if (this.roleLabel.length > 0) {
                   Text(this.roleLabel)
                     .fontSize(Tokens.F_CAPTION)
-                    .fontColor(Tokens.MIST_TEAL)
+                    .fontColor(Tokens.INK_TEAL)
                     .padding({ left: 8, right: 8, top: 2, bottom: 2 })
                     .backgroundColor(Tokens.TINT_TEAL)
                     .borderRadius(Tokens.RADIUS_PILL)
@@ -931,7 +931,7 @@ export struct MeScreen {
               .fontColor(Tokens.TEXT_TERTIARY)
             Text('立即同步')
               .fontSize(Tokens.F_LABEL)
-              .fontColor(Tokens.MIST_TEAL)
+              .fontColor(Tokens.INK_TEAL)
               .margin({ left: Tokens.SPACE_16 })
               .onClick(() => {
                 this.onSyncNow();
@@ -951,7 +951,7 @@ export struct MeScreen {
               .fontColor(this.nick.length > 0 ? Tokens.TEXT_SECONDARY : Tokens.TEXT_TERTIARY)
             Text(this.nickEditing ? '取消' : '编辑')
               .fontSize(Tokens.F_LABEL)
-              .fontColor(Tokens.MIST_TEAL)
+              .fontColor(Tokens.INK_TEAL)
               .margin({ left: Tokens.SPACE_16 })
               .onClick(() => {
                 this.nickEditing = !this.nickEditing;
@@ -976,7 +976,7 @@ export struct MeScreen {
               Button('保存')
                 .height(36)
                 .fontSize(Tokens.F_CAPTION)
-                .backgroundColor(Tokens.MIST_TEAL)
+                .backgroundColor(Tokens.FILL_TEAL)
                 .fontColor('#FFFFFF')
                 .borderRadius(Tokens.RADIUS_PILL)
                 .onClick(() => {
@@ -1014,7 +1014,7 @@ export struct MeScreen {
           if (this.pushNotice.length > 0) {
             Text(this.pushNotice)
               .fontSize(Tokens.F_CAPTION)
-              .fontColor(Tokens.MIST_TEAL)
+              .fontColor(Tokens.INK_TEAL)
               .width('100%')
               .padding({ left: Tokens.SPACE_16, right: Tokens.SPACE_16, bottom: Tokens.SPACE_10 })
           }
@@ -1043,8 +1043,8 @@ export struct MeScreen {
                   .fontColor(Tokens.TEXT_PRIMARY)
                 Text(this.hwItems.length > 0 ? '已绑定 ' + this.hwItems.length + ' 个' : '未绑定')
                   .fontSize(10)
-                  .fontColor(this.hwItems.length > 0 ? '#3F6F66' : Tokens.TEXT_TERTIARY)
-                  .backgroundColor(this.hwItems.length > 0 ? '#E4F0EB' : '#ECEFED')
+                  .fontColor(this.hwItems.length > 0 ? Tokens.INK_TEAL : Tokens.TEXT_TERTIARY)
+                  .backgroundColor(this.hwItems.length > 0 ? Tokens.TINT_TEAL : Tokens.RECESSED)
                   .borderRadius(Tokens.RADIUS_PILL)
                   .padding({ left: 8, right: 8, top: 2, bottom: 2 })
               }
@@ -1058,7 +1058,7 @@ export struct MeScreen {
             Button(this.hwBusy ? '处理中…' : '绑定')
               .height(30)
               .fontSize(13)
-              .backgroundColor(Tokens.MIST_TEAL)
+              .backgroundColor(Tokens.FILL_TEAL)
               .fontColor('#FFFFFF')
               .borderRadius(15)
               .enabled(!this.hwBusy)
@@ -1091,9 +1091,9 @@ export struct MeScreen {
               .layoutWeight(1)
               Text(this.hwBusy ? '请稍候' : '解绑')
                 .fontSize(12)
-                .fontColor(Tokens.DANGER)
+                .fontColor(Tokens.INK_DANGER)
                 .padding({ left: 10, right: 10, top: 4, bottom: 4 })
-                .backgroundColor('#FBEFEC')
+                .backgroundColor(Tokens.TINT_DANGER)
                 .borderRadius(Tokens.RADIUS_PILL)
                 .onClick(() => {
                   this.confirmUnbind(item);
@@ -1157,7 +1157,7 @@ export struct MeScreen {
           Row() {
             Text('退出登录')
               .fontSize(Tokens.F_BODY)
-              .fontColor(Tokens.DANGER)
+              .fontColor(Tokens.INK_DANGER)
           }
           .width('100%')
           .height(52)
@@ -1217,9 +1217,9 @@ export struct MeScreen {
         .linearGradient({
           angle: 180,
           colors: [
-            ['#FFF6F7F8', 0.0],
-            ['#B8F6F7F8', 0.45],
-            ['#00F6F7F8', 1.0]
+            [Tokens.BG, 0.0],
+            [Tokens.FADE_MID, 0.45],
+            [Tokens.FADE_END, 1.0]
           ]
         })
         .opacity(this.topFade)

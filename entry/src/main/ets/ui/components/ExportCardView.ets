@@ -46,7 +46,7 @@ export struct ExportCardView {
       Text(text)
         .fontSize(12.5)
         .fontWeight(FontWeight.Bold)
-        .fontColor(Tokens.TEXT_PRIMARY)
+        .fontColor(Tokens.PRINT_PRIMARY)
     }
     .height(20)
     .alignItems(VerticalAlign.Center)
@@ -62,7 +62,7 @@ export struct ExportCardView {
       Text('枫丹工具箱')
         .fontSize(11)
         .fontWeight(FontWeight.Bold)
-        .fontColor(Tokens.TEXT_TERTIARY)
+        .fontColor(Tokens.PRINT_TERTIARY)
         .margin({ left: 2 })
     }
     .alignItems(VerticalAlign.Center)
@@ -73,12 +73,12 @@ export struct ExportCardView {
     Row() {
       Text(param.label)
         .fontSize(12.5)
-        .fontColor(Tokens.TEXT_TERTIARY)
+        .fontColor(Tokens.PRINT_TERTIARY)
         .width(104)
       Text(param.value)
         .fontSize(14)
         .fontWeight(FontWeight.Medium)
-        .fontColor(Tokens.TEXT_SECONDARY)
+        .fontColor(Tokens.PRINT_SECONDARY)
         .layoutWeight(1)
         .maxLines(2)
     }
@@ -97,7 +97,7 @@ export struct ExportCardView {
       if (chip.nm.length > 0) {
         Text(chip.nm)
           .fontSize(12)
-          .fontColor(Tokens.TEXT_SECONDARY)
+          .fontColor(Tokens.PRINT_SECONDARY)
       }
     }
     .height(30)
@@ -125,14 +125,14 @@ export struct ExportCardView {
           Text(this.spec.title)
             .fontSize(30)
             .fontWeight(FontWeight.Bold)
-            .fontColor(Tokens.TEXT_PRIMARY)
+            .fontColor(Tokens.PRINT_PRIMARY)
             .width('100%')
             .margin({ top: 14 })
             .maxLines(1)
 
           Text(this.spec.subtitle)
             .fontSize(13)
-            .fontColor(Tokens.TEXT_TERTIARY)
+            .fontColor(Tokens.PRINT_TERTIARY)
             .width('100%')
             .margin({ top: 6 })
 
@@ -190,11 +190,11 @@ export struct ExportCardView {
                     Text('第 ' + (index + 1) + ' 组')
                       .fontSize(12.5)
                       .fontWeight(FontWeight.Bold)
-                      .fontColor(Tokens.TEXT_PRIMARY)
+                      .fontColor(Tokens.PRINT_PRIMARY)
                     Blank()
                     Text(group.length + ' 人')
                       .fontSize(10.5)
-                      .fontColor(Tokens.TEXT_TERTIARY)
+                      .fontColor(Tokens.PRINT_TERTIARY)
                   }
                   .width('100%')
 
@@ -202,7 +202,7 @@ export struct ExportCardView {
                     ForEach(group, (chip: ExportChip, memberIndex: number) => {
                       Text(chip.nm.length > 0 ? chip.n + ' ' + chip.nm : '' + chip.n)
                         .fontSize(12)
-                        .fontColor(Tokens.TEXT_PRIMARY)
+                        .fontColor(Tokens.PRINT_PRIMARY)
                         .margin({ right: 10, top: 6 })
                     }, (chip: ExportChip, memberIndex: number) => index + '_' + memberIndex + '_' + chip.n)
                   }
@@ -228,7 +228,7 @@ export struct ExportCardView {
               ForEach(this.spec.lines, (line: string, index: number) => {
                 Text(line)
                   .fontSize(12.5)
-                  .fontColor(Tokens.TEXT_SECONDARY)
+                  .fontColor(Tokens.PRINT_SECONDARY)
                   .width('100%')
                   .margin({ top: 4 })
               }, (line: string, index: number) => 'line_' + index)
@@ -243,7 +243,7 @@ export struct ExportCardView {
               ForEach(this.spec.noteLines, (line: string) => {
                 Text(line)
                   .fontSize(12)
-                  .fontColor(Tokens.TEXT_SECONDARY)
+                  .fontColor(Tokens.PRINT_SECONDARY)
                   .width('100%')
                   .margin({ top: 4 })
               }, (line: string) => line)
@@ -261,10 +261,10 @@ export struct ExportCardView {
             Column() {
               Text(this.spec.footer)
                 .fontSize(11.5)
-                .fontColor(Tokens.TEXT_TERTIARY)
+                .fontColor(Tokens.PRINT_TERTIARY)
               Text('编号 ' + this.spec.recordId)
                 .fontSize(11)
-                .fontColor(Tokens.TEXT_TERTIARY)
+                .fontColor(Tokens.PRINT_TERTIARY)
                 .margin({ top: 4 })
             }
             .alignItems(HorizontalAlign.Start)

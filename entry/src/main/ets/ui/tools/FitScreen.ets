@@ -255,7 +255,7 @@ export struct FitScreen {
       .fontSize(Tokens.F_CAPTION)
       .fontColor(this.input.sex === value ? '#FFFFFF' : Tokens.TEXT_SECONDARY)
       .padding({ left: 14, right: 14, top: 8, bottom: 8 })
-      .backgroundColor(this.input.sex === value ? Tokens.MIST_TEAL : Tokens.CONTROL)
+      .backgroundColor(this.input.sex === value ? Tokens.FILL_TEAL : Tokens.CONTROL)
       .borderRadius(Tokens.RADIUS_PILL)
       .margin({ right: 8 })
       .onClick(() => {
@@ -273,7 +273,7 @@ export struct FitScreen {
       .fontSize(Tokens.F_CAPTION)
       .fontColor(this.input.grade === value ? '#FFFFFF' : Tokens.TEXT_SECONDARY)
       .padding({ left: 14, right: 14, top: 8, bottom: 8 })
-      .backgroundColor(this.input.grade === value ? Tokens.SLATE_BLUE : Tokens.CONTROL)
+      .backgroundColor(this.input.grade === value ? Tokens.FILL_BLUE : Tokens.CONTROL)
       .borderRadius(Tokens.RADIUS_PILL)
       .margin({ right: 8 })
       .onClick(() => {
@@ -364,7 +364,7 @@ export struct FitScreen {
           .fontColor(Tokens.TEXT_PRIMARY)
         Text(this.calc.grade)
           .fontSize(Tokens.F_LABEL)
-          .fontColor(this.calc.grade === '不及格' ? Tokens.DANGER : Tokens.MIST_TEAL)
+          .fontColor(this.calc.grade === '不及格' ? Tokens.INK_DANGER : Tokens.INK_TEAL)
           .padding({ left: 10, right: 10, top: 4, bottom: 4 })
           .backgroundColor(this.calc.grade === '不及格' ? Tokens.TINT_SAND : Tokens.TINT_TEAL)
           .borderRadius(Tokens.RADIUS_PILL)
@@ -400,7 +400,7 @@ export struct FitScreen {
           if (row.plus > 0) {
             Text('+' + row.plus)
               .fontSize(Tokens.F_CAPTION)
-              .fontColor(Tokens.WARM_SAND)
+              .fontColor(Tokens.INK_SAND)
               .width(34)
               .textAlign(TextAlign.End)
           }
@@ -428,7 +428,7 @@ export struct FitScreen {
         if (this.historyMsg.length > 0) {
           Text(this.historyMsg)
             .fontSize(Tokens.F_CAPTION)
-            .fontColor(Tokens.MIST_TEAL)
+            .fontColor(Tokens.INK_TEAL)
         }
       }
       .width('100%')
@@ -447,7 +447,7 @@ export struct FitScreen {
           Button('保存')
             .height(34)
             .fontSize(Tokens.F_CAPTION)
-            .backgroundColor(Tokens.MIST_TEAL)
+            .backgroundColor(Tokens.FILL_TEAL)
             .fontColor('#FFFFFF')
             .borderRadius(Tokens.RADIUS_PILL)
             .onClick(() => {
@@ -482,7 +482,7 @@ export struct FitScreen {
                 .layoutWeight(1)
               Text(record.totalText() + ' · ' + record.grade)
                 .fontSize(Tokens.F_CAPTION)
-                .fontColor(Tokens.MIST_TEAL)
+                .fontColor(Tokens.INK_TEAL)
             }
             .width('100%')
             Text(record.detailText())
@@ -494,7 +494,7 @@ export struct FitScreen {
             Row() {
               Text('改名')
                 .fontSize(Tokens.F_CAPTION)
-                .fontColor(Tokens.SLATE_BLUE)
+                .fontColor(Tokens.INK_BLUE)
                 .padding({ right: 14, top: 6, bottom: 6 })
                 .onClick(() => {
                   this.renameId = record.id;
@@ -502,14 +502,14 @@ export struct FitScreen {
                 })
               Text('回填')
                 .fontSize(Tokens.F_CAPTION)
-                .fontColor(Tokens.MIST_TEAL)
+                .fontColor(Tokens.INK_TEAL)
                 .padding({ right: 14, top: 6, bottom: 6 })
                 .onClick(() => {
                   this.restoreRecord(index);
                 })
               Text('删除')
                 .fontSize(Tokens.F_CAPTION)
-                .fontColor(Tokens.DANGER)
+                .fontColor(Tokens.INK_DANGER)
                 .backgroundColor(Tokens.CONTROL)
                 .border({ width: 0.5, color: Tokens.CARD_EDGE })
                 .borderRadius(Tokens.RADIUS_PILL)
@@ -585,7 +585,7 @@ export struct FitScreen {
             if (this.errorMsg.length > 0) {
               Text(this.errorMsg)
                 .fontSize(Tokens.F_CAPTION)
-                .fontColor(Tokens.DANGER)
+                .fontColor(Tokens.INK_DANGER)
                 .width('100%')
                 .margin({ top: 10 })
             }
@@ -599,7 +599,7 @@ export struct FitScreen {
               Button('保存到历史')
                 .layoutWeight(2)
                 .height(46)
-                .backgroundColor(Tokens.MIST_TEAL)
+                .backgroundColor(Tokens.FILL_TEAL)
                 .fontColor('#FFFFFF')
                 .borderRadius(Tokens.RADIUS_PILL)
                 .onClick(() => {

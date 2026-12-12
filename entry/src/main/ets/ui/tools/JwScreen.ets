@@ -212,7 +212,7 @@ export struct JwScreen {
         Button(this.loginBusy ? '同步中…' : '登录并同步')
           .height(42)
           .fontSize(Tokens.F_CAPTION)
-          .backgroundColor(this.loginBusy ? Tokens.TEXT_TERTIARY : Tokens.MIST_TEAL)
+          .backgroundColor(this.loginBusy ? Tokens.FILL_MUTED : Tokens.FILL_TEAL)
           .fontColor('#FFFFFF')
           .borderRadius(Tokens.RADIUS_PILL)
           .enabled(!this.loginBusy)
@@ -226,7 +226,7 @@ export struct JwScreen {
       if (this.loginMsg.length > 0) {
         Text(this.loginMsg)
           .fontSize(Tokens.F_CAPTION)
-          .fontColor(this.loginOk ? Tokens.MIST_TEAL : Tokens.WARM_SAND)
+          .fontColor(this.loginOk ? Tokens.INK_TEAL : Tokens.INK_SAND)
           .width('100%')
           .margin({ top: 8 })
       }
@@ -266,7 +266,7 @@ export struct JwScreen {
             Blank()
             Text(JwLogic.weekText(this.plan.week, this.plan.hasData))
               .fontSize(Tokens.F_CAPTION)
-              .fontColor(Tokens.MIST_TEAL)
+              .fontColor(Tokens.INK_TEAL)
           }
           .width('100%')
           .margin({ top: 14 })
@@ -315,7 +315,7 @@ export struct JwScreen {
           if (this.errorMsg.length > 0) {
             Text(this.errorMsg)
               .fontSize(Tokens.F_CAPTION)
-              .fontColor(Tokens.WARM_SAND)
+              .fontColor(Tokens.INK_SAND)
               .width('100%')
               .margin({ top: 8 })
           }

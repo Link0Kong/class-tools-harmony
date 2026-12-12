@@ -38,7 +38,7 @@ export struct RosterPicker {
       RosterSearchBox({ onFilter: (text: string, seats: number[]) => { this.query = text; this.matches = seats; } })
       Row({ space: 12 }) {
         Button('只选筛选结果', { type: ButtonType.Capsule })
-          .fontSize(Tokens.F_CAPTION).fontColor('#285E54').backgroundColor(Tokens.TINT_TEAL)
+          .fontSize(Tokens.F_CAPTION).fontColor(Tokens.INK_TEAL).backgroundColor(Tokens.TINT_TEAL)
           .height(32).enabled(this.visible().length > 0)
           .onClick(() => { this.onSelect(this.visible().map((member: ClassMember) => member.seat)); })
         Text('清空').fontSize(Tokens.F_CAPTION).fontColor(Tokens.TEXT_SECONDARY)
@@ -53,7 +53,7 @@ export struct RosterPicker {
         ForEach(this.visible(), (m: ClassMember) => {
           Text(m.seat + ' ' + m.name)
             .fontSize(Tokens.F_LABEL)
-            .fontColor(this.selected.includes(m.seat) ? '#255A50' : Tokens.TEXT_SECONDARY)
+            .fontColor(this.selected.includes(m.seat) ? Tokens.INK_TEAL : Tokens.TEXT_SECONDARY)
             .backgroundColor(this.selected.includes(m.seat) ? Tokens.TINT_TEAL : Tokens.CONTROL)
             .border({ width: 1, color: this.selected.includes(m.seat) ? '#7AA798' : Tokens.CARD_EDGE })
             .padding({ left: 10, right: 10, top: 8, bottom: 8 }).borderRadius(10)
