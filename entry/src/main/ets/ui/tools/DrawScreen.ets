@@ -75,23 +75,54 @@ export struct DrawScreen {
     });
     return rows;
   }
-  private parseLabels(): boolean {
-    this.aliases.clear();
+  private parseNames(): Map<number, string> | undefined {
+    const names = new Map<number, string>();
     let next = 1;
     for (const raw of this.labelText.split('\n')) {
       const line = raw.trim();
       if (!line) continue;
-      const m = /^(\d{1,5})(?:\s+|[.:：、=\-]\s*)(.+)$/.exec(line);
+      const m = /^(\d{1,5})(?:\s+|[.,，:：、=\-]\s*)(.+)$/.exec(line);
       const n = m ? Number(m[1]) : next;
       const name = m ? m[2].trim() : line;
-      this.aliases.set(n, name);
+      names.set(n, name);
       next = Math.max(next,n + 1);
-      if (Array.from(name).length > 40 || this.aliases.size > 300 || !name) {
-        this.errorMsg = '名称映射最多 300 项，每项 1–40 字';
-        return false;
-      }
+      if (n > 99999 || Array.from(name).length > 40 || names.size > 300 || !name) return undefined;
     }
+    return names;
+  }
+  private parseLabels(): boolean {
+    const names = this.parseNames();
+    if (!names) {
+      this.errorMsg = '最多可给 300 个号码起名，每个名称 1 到 40 字';
+      return false;
+    }
+    this.aliases = names;
     return true;
+  }
+  private namesPreview(): string {
+    const names = this.parseNames();
+    if (!names) return '最多 300 个号码，每个名称 1 到 40 字';
+    const valid = DrawValidator.validate(this.currentConfig(),this.selectedSeats);
+    const rows: string[] = [];
+    let missing = 0;
+    names.forEach((name: string,n: number) => {
+      if (valid.ok && !valid.numbers.includes(n)) missing++;
+      else if (rows.length < 3) rows.push(n + ' → ' + name);
+    });
+    let text = rows.join('    ');
+    if (missing) text += '\n' + missing + ' 个号码不参与本次抽签';
+    if (this.labelText.split('\n').filter((s: string) => s.trim().length > 0).length > names.size) text += '\n同一号码只保留最后一行';
+    return text.trim();
+  }
+  private fillExample(): void {
+    const valid = DrawValidator.validate(this.currentConfig(),this.selectedSeats);
+    if (!valid.ok) {
+      this.errorMsg = valid.error?.message || '请先检查号码范围';
+      return;
+    }
+    const examples: string[] = ['星河组','海洋组','森林组'];
+    this.labelText = valid.numbers.slice(0,3).map((n: number,i: number) => n + ' ' + examples[i]).join('\n');
+    this.errorMsg = '';
   }
 
   private openPanel(action: string): void {
@@ -398,15 +429,28 @@ export struct DrawScreen {
     Scroll(this.scroller) {
       Column() {
         Column() {
-          TextInput({ text: this.title, placeholder: '抽签名称 · 默认随机抽签' })
+          TextInput({ text: this.title, placeholder: '抽签名称（选填）如第十二周值日安排' })
             .onChange((v: string) => { this.title = Array.from(v).slice(0,40).join(''); })
           Row({ space: 6 }) {
             Button('定时抽签').onClick(() => { this.openPanel('plan'); })
             Button('预约管理').onClick(() => { this.openPanel('manager'); })
             Button('抽签记录').onClick(() => { this.openPanel('records'); })
           }.margin({ top: 10, bottom: 10 })
-          TextArea({ text: this.labelText, placeholder: '名称映射（可选）· 每行填写 序号 名称' })
-            .height(74).onChange((v: string) => { this.labelText = v; }).margin({ bottom: 12 })
+          Row() {
+            Text('给号码起名（选填）').fontSize(Tokens.F_BODY).fontColor(Tokens.TEXT_PRIMARY).layoutWeight(1)
+            if (!this.labelText.trim()) {
+              Button('填入示例').fontSize(Tokens.F_CAPTION).height(34).onClick(() => { this.fillExample(); })
+            }
+          }.width('100%')
+          Text('只改变抽中时显示的名称，不改变抽签范围。每行输入一个号码和名称，用空格分开。')
+            .fontSize(Tokens.F_CAPTION).fontColor(Tokens.TEXT_SECONDARY).width('100%').margin({ top: 6, bottom: 8 })
+          TextArea({ text: this.labelText, placeholder: '1 星河组\n2 海洋组\n3 森林组' })
+            .height(92).onChange((v: string) => { this.labelText = v; })
+          if (this.labelText.trim()) {
+            Text(this.namesPreview()).fontColor(Tokens.INK_TEAL).fontSize(Tokens.F_BODY).width('100%').margin({ top: 8 })
+          }
+          Text('可粘贴表格的两列。只填名称时，从 1 号开始编号。请用组名或代号。')
+            .fontSize(Tokens.F_CAPTION).fontColor(Tokens.TEXT_SECONDARY).width('100%').margin({ top: 6, bottom: 14 })
           Row({ space: 12 }) {
             this.numberField('起始', this.start, (value: number) => {
               this.start = Math.min(value, 999);
@@ -438,7 +482,7 @@ export struct DrawScreen {
           .width('100%')
           .margin({ top: 14 })
 
-          Text('排除号')
+          Text('排除号码（选填）')
             .fontSize(Tokens.F_CAPTION)
             .fontColor(Tokens.TEXT_SECONDARY)
             .width('100%')
@@ -453,7 +497,7 @@ export struct DrawScreen {
               this.excl = text;
             })
 
-          Text('候选来源')
+          Text('从哪里抽？')
             .fontSize(Tokens.F_CAPTION)
             .fontColor(Tokens.TEXT_SECONDARY)
             .width('100%')
@@ -499,7 +543,7 @@ export struct DrawScreen {
             .margin({ top: 12 })
         }
 
-        Button('预览候选')
+        Button('查看参与号码')
           .width('100%')
           .height(48)
           .margin({ top: 20 })
@@ -530,13 +574,13 @@ export struct DrawScreen {
     Column() {
       Scroll(this.scroller) {
         Column() {
-          Text('候选 ' + this.candidates.length + ' 个')
+          Text('共 ' + this.candidates.length + ' 个号码参与')
             .fontSize(Tokens.F_HEADING)
             .fontWeight(FontWeight.Medium)
             .fontColor(Tokens.TEXT_PRIMARY)
             .width('100%')
 
-          Text('参数固化后开始抽签；候选与实际抽签池一致')
+          Text('只从下面的号码中抽取。如需修改，请返回上一步。')
             .fontSize(Tokens.F_CAPTION)
             .fontColor(Tokens.TEXT_TERTIARY)
             .width('100%')
@@ -719,7 +763,7 @@ export struct DrawScreen {
       PageHeader({
       progress: this.headerFade,
         title: '抽签 · ' + (this.step === DrawStep.CONFIG ? '配置'
-          : (this.step === DrawStep.PREVIEW ? '候选' : '结果')),
+          : (this.step === DrawStep.PREVIEW ? '参与号码' : '结果')),
         actionText: this.step === DrawStep.RESULT ? '调整参数' : '',
         scroller: this.scroller,
         onBack: () => {
