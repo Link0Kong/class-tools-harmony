@@ -110,7 +110,9 @@ export class ToolLaunch {
     const draw = /^\/l\/draw\/(d[0-9a-z]{8,31})$/i.exec(path);
     if (draw) {
       const launch = new ToolLaunch('scan');
-      launch.verifyLink = 'https://tool.furina.fun/l/draw/' + draw[1].toLowerCase();
+      const rev = /[?&]rev=([^&#]*)/.exec(rawPath);
+      if (rev && !/^(0|[1-9][0-9]{0,8})$/.test(rev[1])) return undefined;
+      launch.verifyLink = 'https://tool.furina.fun/l/draw/' + draw[1].toLowerCase() + (rev ? '?rev=' + rev[1] : '');
       return launch;
     }
     const notice = /^\/l\/notice\/([A-Za-z0-9_-]{1,80}(?:@occ:[0-9]{8})?)$/.exec(path);

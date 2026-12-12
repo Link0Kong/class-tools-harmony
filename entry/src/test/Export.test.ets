@@ -110,7 +110,7 @@ export default function exportTest() {
       receipt.hash = '0123456789abcdef'.repeat(4);
       const spec = DrawExportFactory.create(sampleResult(), NOW, 'abc12', receipt);
       expect(spec.recordId).assertEqual(receipt.id);
-      expect(spec.verifyUrl).assertEqual('https://tool.furina.fun/#verify=d0123456789abcdef');
+      expect(spec.verifyUrl).assertEqual('https://tool.furina.fun/l/draw/d0123456789abcdef');
       expect(paramValue(spec, '记录哈希')).assertEqual('0123456789abcdef');
     });
 

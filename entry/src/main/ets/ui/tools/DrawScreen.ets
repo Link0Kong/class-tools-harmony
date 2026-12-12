@@ -21,9 +21,9 @@ import { Tokens } from '../theme/Tokens';
 import { Motion } from '../theme/Motion';
 import { PageHeader } from '../components/PageHeader';
 import { GlassBar } from '../components/GlassBar';
-import { DrawExportFactory, ExportCardSpec, ExportNaming } from '../../features/export/ExportCard';
 import { DrawSession } from '../../app/DrawSession';
-import { ExportPreview } from './ExportPreview';
+import { DrawPanel } from './DrawPanel';
+import { DrawValidator } from '../../features/draw/DrawValidator';
 
 /**
  * 抽签工具：STEP1 配置 → STEP2 候选 → STEP3 结果。
@@ -60,8 +60,64 @@ export struct DrawScreen {
   @State private leagueSeats: number[] = [];
   @State private membersList: ClassMember[] = [];
   @State private editingRoster: boolean = false;
-  @State private showExport: boolean = false;
-  @State private exportSpec: ExportCardSpec = new ExportCardSpec();
+  @State private panel: string = '';
+  @State private title: string = '';
+  @State private labelText: string = '';
+  @State private adjusting: boolean = false;
+  private aliases: Map<number, string> = new Map<number, string>();
+  private started: number = 0;
+
+  private labels(): Blob[] {
+    const rows: Blob[] = [];
+    this.aliases.forEach((nm: string, n: number) => {
+      const label: Blob = { 'n': n, 'nm': nm };
+      rows.push(label);
+    });
+    return rows;
+  }
+  private parseLabels(): boolean {
+    this.aliases.clear();
+    let next = 1;
+    for (const raw of this.labelText.split('\n')) {
+      const line = raw.trim();
+      if (!line) continue;
+      const m = /^(\d{1,5})(?:\s+|[.:：、=\-]\s*)(.+)$/.exec(line);
+      const n = m ? Number(m[1]) : next;
+      const name = m ? m[2].trim() : line;
+      this.aliases.set(n, name);
+      next = Math.max(next,n + 1);
+      if (Array.from(name).length > 40 || this.aliases.size > 300 || !name) {
+        this.errorMsg = '名称映射最多 300 项，每项 1–40 字';
+        return false;
+      }
+    }
+    return true;
+  }
+
+  private openPanel(action: string): void {
+    if (action === 'plan' && !this.parseLabels()) return;
+    const params: Blob = { 'title': this.title.trim() || '随机抽签', 'range': [this.start,this.end],
+      'count': this.count, 'dup': this.dup, 'excl': Array.from(DrawValidator.parseExcluded(this.excl).numbers),
+      'rosterN': this.source === DrawPoolSource.ROSTER ? this.selectedSeats.length : 0 };
+    const draft: Blob = { 'params': params, 'pool': this.selectedSeats, 'labels': this.labels() };
+    const options: Blob = { 'action': action, 'draft': draft };
+    if ((action === 'poster' || action === 'result') && this.result) {
+      const receipt = this.receipt;
+      const rev = this.round?.events.length ?? 0;
+      params['rev'] = rev;
+      params['items'] = this.result.entries.map((item: DrawEntry): Blob => {
+        const row: Blob = { 'n': item.number, 'nm': this.aliases.get(item.number) || '' };
+        return row;
+      });
+      params['id'] = this.round?.id || 'DRAW';
+      params['total'] = this.result.pool.length;
+      params['hash'] = receipt?.hash || '';
+      params['url'] = receipt ? receipt.url() + '?rev=' + rev : '';
+      params['at'] = receipt?.at || this.started;
+      options['data'] = params;
+    }
+    this.panel = JSON.stringify(options);
+  }
 
   aboutToAppear(): void {
     this.restoreConfig();
@@ -108,6 +164,7 @@ export struct DrawScreen {
   }
 
   private nameOf(number: number): string {
+    if (this.aliases.has(number)) return this.aliases.get(number) || '';
     if (this.source !== DrawPoolSource.ROSTER) {
       return '';
     }
@@ -129,6 +186,7 @@ export struct DrawScreen {
   }
 
   private toPreview(): void {
+    if (!this.parseLabels()) return;
     this.persistConfig();
     let state: DrawWorkflowState = new DrawWorkflowState();
     state.config = this.currentConfig();
@@ -162,7 +220,8 @@ export struct DrawScreen {
     this.errorMsg = '';
     this.result = transition.state.result;
     this.round = round;
-    round.start(this.result);
+    this.started = Date.now();
+    round.start(this.result, this.title.trim() || "随机抽签", this.labels());
     this.publishProof();
     DrawSession.set(this.result);
     this.step = DrawStep.RESULT;
@@ -232,7 +291,8 @@ export struct DrawScreen {
     this.errorMsg = '';
     this.result = transition.state.result;
     this.round = round;
-    round.start(this.result!);
+    this.started = Date.now();
+    round.start(this.result!, this.title.trim() || "随机抽签", this.labels());
     this.publishProof();
     DrawSession.set(this.result);
   }
@@ -277,8 +337,7 @@ export struct DrawScreen {
       }
       if (revision !== this.proofRevision || this.step !== DrawStep.RESULT || !this.result) return;
     }
-    this.exportSpec = DrawExportFactory.create(this.result, Date.now(), ExportNaming.randomSuffix(), this.receipt);
-    this.showExport = true;
+    this.openPanel('poster');
   }
 
   @Builder
@@ -339,6 +398,15 @@ export struct DrawScreen {
     Scroll(this.scroller) {
       Column() {
         Column() {
+          TextInput({ text: this.title, placeholder: '抽签名称 · 默认随机抽签' })
+            .onChange((v: string) => { this.title = Array.from(v).slice(0,40).join(''); })
+          Row({ space: 6 }) {
+            Button('定时抽签').onClick(() => { this.openPanel('plan'); })
+            Button('预约管理').onClick(() => { this.openPanel('manager'); })
+            Button('抽签记录').onClick(() => { this.openPanel('records'); })
+          }.margin({ top: 10, bottom: 10 })
+          TextArea({ text: this.labelText, placeholder: '名称映射（可选）· 每行填写 序号 名称' })
+            .height(74).onChange((v: string) => { this.labelText = v; }).margin({ bottom: 12 })
           Row({ space: 12 }) {
             this.numberField('起始', this.start, (value: number) => {
               this.start = Math.min(value, 999);
@@ -534,6 +602,11 @@ export struct DrawScreen {
       Scroll(this.scroller) {
         Column() {
           Column() {
+            Text(this.title.trim() || '随机抽签').fontSize(24).fontWeight(FontWeight.Bold).fontColor(Tokens.TEXT_PRIMARY)
+            Row({ space: 8 }) {
+              Button('搜索 · 复制 · 全屏').onClick(() => { this.openPanel('result'); })
+              Button(this.adjusting ? '完成调整' : '调整结果').onClick(() => { this.adjusting = !this.adjusting; })
+            }.margin({ top: 8, bottom: 10 })
             Text('结果 ' + (this.result !== undefined ? this.result.entries.length : 0) + ' 个')
               .fontSize(Tokens.F_HEADING)
               .fontWeight(FontWeight.Medium)
@@ -553,32 +626,27 @@ export struct DrawScreen {
               if (this.receipt) {
                 Button('分享核验链接').fontSize(Tokens.F_CAPTION).height(34)
                   .onClick(() => {
-                    if (this.receipt) NativeShare.shareLink(this.receipt.url(), '抽签存证核验', this.proofStatus);
+                    if (this.receipt) NativeShare.shareLink(this.receipt.url() + '?rev=' + (this.round?.events.length ?? 0), this.title.trim() || '随机抽签', this.proofStatus);
                   })
               }
             }.width('100%').margin({ bottom: 8 })
-            ForEach(this.result !== undefined ? this.result.entries : [], (entry: DrawEntry, index: number) => {
-              Row() {
-                Text('' + (index + 1))
-                  .fontSize(Tokens.F_CAPTION)
-                  .fontColor(Tokens.TEXT_TERTIARY)
-                  .width(28)
-                Text(entry.label())
-                  .fontSize(Tokens.F_BODY)
-                  .fontWeight(FontWeight.Medium)
-                  .fontColor(Tokens.TEXT_PRIMARY)
-                  .layoutWeight(1)
-                Text('剔除')
-                  .fontSize(Tokens.F_CAPTION)
-                  .fontColor(Tokens.INK_DANGER)
-                  .padding({ left: 8, right: 4, top: 6, bottom: 6 })
-                  .onClick(() => {
-                    this.removeAt(index);
-                  })
-              }
-              .width('100%')
-              .height(44)
-            }, (entry: DrawEntry, index: number) => '' + index + '_' + entry.number)
+            Flex({ wrap: FlexWrap.Wrap }) {
+              ForEach(this.result !== undefined ? this.result.entries : [], (entry: DrawEntry, index: number) => {
+                Column({ space: 4 }) {
+                  Text('' + entry.number).fontSize((this.result?.entries.length ?? 0) <= 6 ? 34 : 23)
+                    .fontWeight(FontWeight.Bold).fontColor(Tokens.TEXT_PRIMARY)
+                  if (this.aliases.has(entry.number) || entry.name.length) {
+                    Text(this.aliases.get(entry.number) || entry.name)
+                      .fontSize(Tokens.F_CAPTION).fontColor(Tokens.TEXT_SECONDARY)
+                  }
+                  Text('剔除').visibility(this.adjusting ? Visibility.Visible : Visibility.None)
+                    .fontSize(Tokens.F_CAPTION).fontColor(Tokens.INK_DANGER)
+                    .padding(6).onClick(() => { this.removeAt(index); })
+                }.width((this.result?.entries.length ?? 0) <= 6 ? '48%' : '31%')
+                .margin({ right: '2%', bottom: 8 }).padding(8).borderRadius(14)
+                .backgroundColor(Tokens.FILL_TEAL)
+              }, (entry: DrawEntry, index: number) => '' + index + '_' + entry.number)
+            }.width('100%')
 
             if (this.errorMsg.length > 0) {
               Text(this.errorMsg)
@@ -697,13 +765,8 @@ export struct DrawScreen {
         .padding({ top: 0 })
       }
 
-      if (this.showExport) {
-        ExportPreview({
-          spec: this.exportSpec,
-          onClose: () => {
-            this.showExport = false;
-          }
-        })
+      if (this.panel.length > 0) {
+        DrawPanel({ options: this.panel, onClose: () => { this.panel = ''; } })
       }
     }
     .width('100%')
@@ -711,6 +774,7 @@ export struct DrawScreen {
     .gesture(
       PanGesture({ direction: PanDirection.Horizontal, distance: 24 })
         .onActionEnd((event: GestureEvent) => {
+          if (this.panel.length > 0) return;
           if (event.offsetX > 60) {
             this.back();
           } else if (event.offsetX < -60) {

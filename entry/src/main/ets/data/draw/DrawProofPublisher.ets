@@ -46,14 +46,14 @@ export class DrawProofRound {
     return new SeededDrawRandom(parseInt(this.seed.slice(0, 8), 16));
   }
 
-  start(result: DrawResult): void {
+  start(result: DrawResult, title: string = '随机抽签', labels: Blob[] = []): void {
     const cfg = result.config;
     const pool = result.pool.map((e: DrawEntry) => e.number);
     const excluded = Array.from(DrawValidator.parseExcluded(cfg.excludedText).numbers).sort((a: number, b: number) => a - b);
     const params: Blob = { 'range': [cfg.start, cfg.end], 'count': cfg.count, 'dup': cfg.allowDuplicates,
-      'sort': cfg.sort, 'excl': excluded, 'rosterN': cfg.poolSource === DrawPoolSource.ROSTER ? pool.length : 0, 'namesN': 0 };
+      'sort': cfg.sort, 'excl': excluded, 'rosterN': cfg.poolSource === DrawPoolSource.ROSTER ? pool.length : 0, 'namesN': labels.length, 'title': title };
     this.initial = { 'p_id': this.id, 'p_seed': this.seed, 'p_algo': 'draw-v1', 'p_pool': pool,
-      'p_result': result.original.slice(), 'p_labels': [], 'p_params': params };
+      'p_result': result.original.slice(), 'p_labels': labels.filter((x: Blob) => result.original.includes(x['n'] as number)), 'p_params': params };
   }
 
   publish(api: Api, current: () => string): Promise<DrawReceipt | undefined> {

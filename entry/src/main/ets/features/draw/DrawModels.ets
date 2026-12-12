@@ -124,7 +124,7 @@ export class DrawReceipt {
   total: number = 0;
 
   url(): string {
-    return 'https://tool.furina.fun/#verify=' + this.id;
+    return 'https://tool.furina.fun/l/draw/' + this.id;
   }
 }
 

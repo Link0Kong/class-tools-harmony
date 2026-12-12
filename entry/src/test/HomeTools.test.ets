@@ -79,6 +79,8 @@ export default function homeToolsTest() {
       const draw = ToolLaunch.parse(undefined, 'https://tool.furina.fun/l/draw/D1234ABCD?from=qr');
       expect(draw?.toolId).assertEqual('scan');
       expect(draw?.verifyLink).assertEqual('https://tool.furina.fun/l/draw/d1234abcd');
+      const rev = ToolLaunch.parse(undefined, 'https://tool.furina.fun/l/draw/d1234abcd?from=qr&rev=0');
+      expect(rev?.verifyLink).assertEqual('https://tool.furina.fun/l/draw/d1234abcd?rev=0');
       const notice = ToolLaunch.parse(undefined, 'https://tool.furina.fun/l/notice/group@occ:20261127');
       expect(notice?.toolId).assertEqual('nt');
       expect(notice?.noticeId).assertEqual('group@occ:20261127');

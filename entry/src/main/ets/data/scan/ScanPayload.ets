@@ -5,6 +5,7 @@ export class ScanPayload {
   ticket: string = '';
   harmony: boolean = false;
   recordId: string = '';
+  rev: number | null = null;
   task?: TaskShare;
 
   static parse(raw: string): ScanPayload {
@@ -22,7 +23,13 @@ export class ScanPayload {
     if (draw) { result.kind = 'draw'; result.recordId = draw[1]; return result; }
     /* 统一内容链接（新二维码）：https://tool.furina.fun/l/draw/<recordId>[?query] */
     const link = /^https:\/\/tool\.furina\.fun\/l\/draw\/(d[0-9a-z]{8,31})(?:\?[^#]*)?(?:#.*)?$/i.exec(text);
-    if (link) { result.kind = 'draw'; result.recordId = link[1].toLowerCase(); return result; }
+    if (link) {
+      const rev = /[?&]rev=([^&#]*)/.exec(text.split('#')[0]);
+      if (rev) {
+        if (!/^(0|[1-9][0-9]{0,8})$/.test(rev[1])) return result;
+        result.rev = Number(rev[1]);
+      }
+      result.kind = 'draw'; result.recordId = link[1].toLowerCase(); return result; }
     result.task = TaskShare.parse(text);
     if (result.task) result.kind = 'task';
     return result;
