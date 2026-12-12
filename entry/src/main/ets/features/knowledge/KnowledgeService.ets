@@ -30,7 +30,18 @@ export interface KMedia {
 
 export interface KCurve { label: string; points: number[][] }
 
+export interface KCell {
+  value: string;
+  shift: number;
+  duration: number;
+  active: boolean;
+  changed: boolean;
+}
+
 export interface KCard {
+  lineStyles?: string[];
+  cells?: KCell[];
+  progress?: number;
   anchor?:string;
   title: string;
   lines: string[];
@@ -79,6 +90,10 @@ export interface KEvent {
   section?: string;
   article?: string;
   share?: string;
+  lab?: string;
+  block?: string;
+  manual?: boolean;
+  visible?: string[];
 }
 
 const ORIGIN: string = 'https://tool.furina.fun/';

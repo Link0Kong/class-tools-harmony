@@ -87,13 +87,16 @@ export class ToolLaunch {
     if (uri.length <= 1200 && /^https:\/\/tool\.furina\.fun\/knowledge\/(?:[?#]|$)/.test(uri)) {
       const launch = new ToolLaunch('knowledge');
       const query = uri.split('#')[0].split('?')[1] || '';
-      let article: string = '', share: string = '';
+      let article: string = '', share: string = '', lab: string = '', block: string = '';
       for (const pair of query.split('&')) {
         const kv = pair.split('=');
+        if (kv[0] === 'lab') lab = /^[A-Za-z0-9_-]{1,1160}$/.test(kv[1] || '') ? kv[1] : 'invalid';
+        if (kv[0] === 'block' && /^[A-Za-z0-9_-]{1,100}$/.test(kv[1] || '')) block = kv[1];
         if (kv[0] === 'article' && /^[A-Za-z0-9_-]{1,100}$/.test(kv[1] || '')) article = kv[1];
         if (kv[0] === 'share' && /^[A-Za-z0-9_-]{1,200}$/.test(kv[1] || '')) share = kv[1];
       }
-      if (article) launch.knowledgeQuery = '&article=' + article + (share ? '&share=' + share : '');
+      if (article) launch.knowledgeQuery = '&article=' + article + (share ? '&share=' + share : '') +
+        (lab ? '&lab=' + lab : '') + (block ? '&block=' + block : '');
       return launch;
     }
     if (uri.length > 2048 || !uri.startsWith('https://tool.furina.fun/l/')) return undefined;
