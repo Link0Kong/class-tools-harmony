@@ -1,3 +1,6 @@
+import { preferences } from '@kit.ArkData';
+import { common } from '@kit.AbilityKit';
+import { AppGlobal } from '../../app/AppGlobal';
 import { Api } from '../net/Api';
 import { ApiResult } from '../net/ApiResult';
 import { NoticeFilter, NoticeGroup, NoticeItemMeta, NoticeRow, NoticeSigRow } from './NoticeModels';
@@ -142,6 +145,7 @@ export class NoticesRepository {
   private api: Api;
   private clock: () => number;
   private ttlMs: number;
+  private readonly context?: common.Context;
   private sidProvider: () => string;
   private adminProvider: () => boolean;
   private persist: boolean;
@@ -158,7 +162,8 @@ export class NoticesRepository {
   private inflight: Promise<NoticesResult> | undefined = undefined;
 
   constructor(api: Api, clock: () => number = () => Date.now(), ttlMs: number = DEFAULT_TTL_MS,
-    sidProvider: () => string = () => '', adminProvider: () => boolean = () => false, persist: boolean = true) {
+    sidProvider: () => string = () => '', adminProvider: () => boolean = () => false, persist: boolean = true, context?: common.Context) {
+    this.context = context;
     this.api = api;
     this.clock = clock;
     this.ttlMs = ttlMs;
@@ -280,7 +285,20 @@ export class NoticesRepository {
       return new NoticesResult(true, this.cache, true, '');
     }
     // 列表优先轻量 RPC（约 0.3MB）；只有 404/405（旧云端没有该函数）才回退旧整表。
-    const metaResult: ApiResult = await this.api.post(META_PATH, '{}', '', true, META_TIMEOUT_MS);
+    let body: string = '{}';
+    const context = this.context ?? AppGlobal.context;
+    if (context && sid) {
+      try {
+        const store = await preferences.getPreferences(context, { name: 'push_device_registration' });
+        const registration = await store.get(sid, '') as string;
+        if (registration) body = JSON.stringify({ 'p_device': registration });
+      } catch (_) { /* 无设备登记时由本地提醒 */ }
+    }
+    if (sid !== this.sidProvider()) return new NoticesResult(false, [], false, '账号已切换');
+    let metaResult: ApiResult = await this.api.post('rpc/notice_v2_rows', body, '', true, META_TIMEOUT_MS);
+    if (!metaResult.ok && (metaResult.error?.status === 404 || metaResult.error?.status === 405)) {
+      metaResult = await this.api.post(META_PATH, '{}', '', true, META_TIMEOUT_MS);
+    }
     if (sid !== this.sidProvider()) return new NoticesResult(false, [], false, '账号已切换');
     if (metaResult.ok) {
       if (!NoticeBodyParser.isRowsPayload(metaResult.value)) {
@@ -359,8 +377,11 @@ export class NoticesRepository {
       return NoticeDetailResult.failure('通知不存在');
     }
     const sid: string = this.sidProvider();
-    const result: ApiResult = await this.api.get(DETAIL_PATH + encodeURIComponent(id), true,
-      DETAIL_TIMEOUT_MS, false);
+    let result: ApiResult = await this.api.post('rpc/notice_v2_rows', JSON.stringify({ 'p_id': id }),
+      '', true, DETAIL_TIMEOUT_MS);
+    if (!result.ok && (result.error?.status === 404 || result.error?.status === 405)) {
+      result = await this.api.get(DETAIL_PATH + encodeURIComponent(id), true, DETAIL_TIMEOUT_MS, false);
+    }
     if (sid !== this.sidProvider()) return NoticeDetailResult.failure('账号已切换');
     if (!result.ok) {
       return NoticeDetailResult.failure(result.error !== undefined

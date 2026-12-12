@@ -141,6 +141,9 @@ export class FakeApi implements Api {
 
   async post(path: string, body: string, prefer: string = '', authenticated: boolean = true,
     readTimeoutMs: number = 0): Promise<ApiResult> {
+    if (path === 'rpc/notice_v2_rows') {
+      return ApiResult.failure(new ApiError(ApiErrorKind.Http, 404, 'v2', 'legacy server'));
+    }
     this.postPaths.push(path);
     this.postBodies.push(body);
     this.postTimeouts.push(readTimeoutMs);

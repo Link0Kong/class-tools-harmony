@@ -145,7 +145,7 @@ export class NotifyPlanner {
       const id: string = entry.id();
       if (!id || entry.row.hidden || entry.row.archived || seen.has(id)) continue;
       seen.add(id);
-      if (settings.noticeNew && !firstRun && snapshot.ntIds.indexOf(id) < 0) {
+      if (settings.noticeNew && !entry.row.serverPush && !firstRun && snapshot.ntIds.indexOf(id) < 0) {
         const event: NotifyEvent = new NotifyEvent();
         event.key = 'ntnew:' + id;
         event.kind = 'notice_new';
@@ -161,7 +161,7 @@ export class NotifyPlanner {
         continue;
       }
       const when: number = NoticeStatus.whenAt(group);
-      if (settings.noticeDeadline && when > input.now + MIN_LEAD_MS
+      if (settings.noticeDeadline && !entry.row.interactive && when > input.now + MIN_LEAD_MS
         && when - input.now <= SCHEDULE_WINDOW_MS) {
         const event: NotifyEvent = new NotifyEvent();
         event.key = 'ntd:' + id;
@@ -171,7 +171,7 @@ export class NotifyPlanner {
         event.fireAt = when - lead;
         out.push(event);
       }
-      if (settings.noticeSignup) {
+      if (settings.noticeSignup && !entry.row.interactive) {
         const start: number = NoticeRecurrenceLogic.parseTs(group.signupStart);
         if (start > input.now + MIN_LEAD_MS && start - input.now <= SCHEDULE_WINDOW_MS) {
           const event: NotifyEvent = new NotifyEvent();

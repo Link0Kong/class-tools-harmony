@@ -37,6 +37,11 @@ function rowJson(id: string, title: string, ts: number, pin: boolean, hidden: bo
 
 export default function noticeTest() {
   describe('NoticeBodyParser', () => {
+    it('reads_structured_v2_group', 0, () => {
+      const rows = NoticeBodyParser.parseRows('[{"id":"auto_g","version":2,"payload":{"id":"g","title":"活动","items":[]}}]');
+      expect(NoticeBodyParser.parseGroup(rows[0].body)?.id).assertEqual('g');
+    });
+
     it('detects_auto_and_parses_group', 0, () => {
       expect(NoticeBodyParser.isAuto(AUTO_BODY)).assertTrue();
       expect(NoticeBodyParser.isAuto('普通人工通知')).assertFalse();

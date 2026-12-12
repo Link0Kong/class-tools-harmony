@@ -118,7 +118,7 @@ export struct NoticeScreen {
   private receivedFocus: boolean = false;
   onClose: () => void = () => {
   };
-  onOpenWeb?: () => void;
+  onOpenWeb?: (id: string) => void;
 
   @State private cards: NoticeCard[] = [];
   /** 主列表 / 资料 / 已过期 / 长期视图（数据变化时预计算，build 只读，避免 build 内重复全量过滤）。 */
@@ -1373,6 +1373,9 @@ export struct NoticeScreen {
 
       Flex({ wrap: FlexWrap.Wrap, space: { main: LengthMetrics.vp(Tokens.GAP_SM), cross: LengthMetrics.vp(Tokens.GAP_SM) } }) {
         if (!card.definition) {
+          if (this.onOpenWeb) {
+            Button('办理活动').noticeButton().onClick(() => { this.onOpenWeb?.(card.entry?.row.id ?? card.key); })
+          }
           Button(this.isDone(card.key) ? (card.occurrence ? '本期已处理' : '已处理')
             : (card.occurrence ? '本次已处理' : '标记已处理'))
             .noticeButton(!this.isDone(card.key)).onClick(() => { this.toggleDone(card); })
@@ -1567,8 +1570,8 @@ export struct NoticeScreen {
         showAmbientBackground: true,
         progress: this.headerFade,
         title: '通知',
-        actionText: this.onOpenWeb ? '网页通知' : '',
-        onAction: () => { this.onOpenWeb?.(); },
+        actionText: this.onOpenWeb ? '活动管理' : '',
+        onAction: () => { this.onOpenWeb?.('home'); },
         actionText2: '刷新通知',
         onAction2: () => { this.pullRefresh(); },
         scroller: this.scroller,

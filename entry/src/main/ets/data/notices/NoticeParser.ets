@@ -421,6 +421,13 @@ export class NoticeBodyParser {
       }
       row.title = JsonBlob.asString(JsonBlob.get(obj, 'title'), '');
       row.body = JsonBlob.asString(JsonBlob.get(obj, 'body'), '');
+      const payload: Blob | undefined = JsonBlob.asBlob(JsonBlob.get(obj, 'payload'));
+      if (JsonBlob.asNumber(JsonBlob.get(obj, 'version'), 1) === 2 && payload !== undefined) {
+        row.body = NOTICE_BODY_PREFIX + JSON.stringify(payload);
+      }
+      row.serverPush = JsonBlob.asBoolean(JsonBlob.get(obj, 'serverPush'), false);
+      const ids: Object[] | undefined = JsonBlob.asArray(JsonBlob.get(obj, 'activityIds'));
+      row.interactive = ids !== undefined && ids.length > 0;
       row.pin = JsonBlob.asBoolean(JsonBlob.get(obj, 'pin'), false);
       row.imp = JsonBlob.asBoolean(JsonBlob.get(obj, 'imp'), false);
       row.author = JsonBlob.asString(JsonBlob.get(obj, 'author'), '');

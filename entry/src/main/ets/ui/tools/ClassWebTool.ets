@@ -10,6 +10,7 @@ import { Tokens } from '../theme/Tokens';
 import { TaskScreen } from './TaskScreen';
 import { TaskRepository } from '../../data/tasks/TaskRepository';
 import { HomeworkScreen } from './HomeworkScreen';
+import { NoticeActivities } from './NoticeActivities';
 import { NoticeScreen } from './NoticeScreen';
 
 const SITE = 'https://tool.furina.fun';
@@ -21,6 +22,7 @@ export struct ClassWebTool {
   @Prop taskId: string = '';
   @Prop taskShareUrl: string = '';
   @Prop noticeId: string = '';
+  @State private activityTarget: string = '';
   onClose: () => void = () => {};
   onReminderSettings: () => void = () => {};
   @State private advanced: boolean = false;
@@ -44,6 +46,10 @@ export struct ClassWebTool {
     this.currentHomework = this.homeworkId;
     this.currentTask = this.taskId;
     this.incomingShare = this.taskShareUrl;
+    if (/^ntv2:[a-f0-9-]{36}$/.test(this.noticeId)) {
+      this.activityTarget = this.noticeId.substring(5);
+      AppGlobal.toolBack = this.handleEditorBack;
+    }
     this.nativeView = !!this.homeworkId || this.toolId === 'nt';
     if (this.toolId !== 'nt') this.prepareSession();
   }
@@ -71,7 +77,7 @@ export struct ClassWebTool {
   }
 
   private handleEditorBack = (): boolean => {
-    if (!this.advanced && (this.toolId !== 'nt' || this.nativeView)) return false;
+    if (!this.advanced && (this.toolId !== 'nt' || (this.nativeView && !this.activityTarget))) return false;
     this.editorBack();
     return true;
   };
@@ -89,7 +95,11 @@ export struct ClassWebTool {
   }
 
   private editorBack(): void {
-    if (this.toolId === 'nt') { this.nativeView = true; return; }
+    if (this.toolId === 'nt') {
+      if (this.nativeView) this.activityTarget = '';
+      this.nativeView = true;
+      return;
+    }
     clearInterval(this.watchTimer);
     this.advanced = false;
     this.incomingShare = '';
@@ -197,14 +207,20 @@ export struct ClassWebTool {
   build() {
     if (this.sourceNotice) {
       NoticeScreen({ noticeId: this.sourceNotice, onClose: () => { this.sourceNotice = ''; } })
-    } else if (this.nativeView) {
-      if (this.toolId === 'nt') {
-        NoticeScreen({ noticeId: this.noticeId, onClose: this.onClose, onOpenWeb: () => {
-          AppGlobal.toolBack = this.handleEditorBack;
+    } else if (this.nativeView && this.activityTarget.length > 0) {
+      NoticeActivities({ target: this.activityTarget, onClose: () => { this.activityTarget = ''; },
+        onWeb: (id: string) => {
+          this.activityTarget = id;
           this.error = '';
           this.progress = 0;
           this.nativeView = false;
-          if (this.scripts.length === 0) this.prepareSession();
+          this.prepareSession();
+        } })
+    } else if (this.nativeView) {
+      if (this.toolId === 'nt') {
+        NoticeScreen({ noticeId: this.noticeId, onClose: this.onClose, onOpenWeb: (id: string) => {
+          this.activityTarget = id;
+          AppGlobal.toolBack = this.handleEditorBack;
         } })
       } else {
         HomeworkScreen({ homeworkId: this.currentHomework, onClose: () => {
@@ -225,7 +241,7 @@ export struct ClassWebTool {
       }) {
         Stack() {
           if (this.scripts.length > 0) {
-            Web({ src: this.pageUrl(), controller: this.controller })
+            Web({ src: this.pageUrl() + (this.activityTarget ? '#ntv2=' + encodeURIComponent(this.activityTarget) : ''), controller: this.controller })
               .javaScriptAccess(true)
               .javaScriptOnDocumentStart(this.scripts)
               .domStorageAccess(true)

@@ -131,7 +131,7 @@ export class AppPush {
     const store = await preferences.getPreferences(ctx, { name: 'push_device_registration' });
     const old = await store.get(sid, '') as string;
     const body: Blob = { 'sid': sid, 'provider': 'harmony', 'token': token, 'device': deviceInfo.productModel,
-      'app_version': CloudConfig.APP_VERSION, 'updated_at': new Date().toISOString() };
+      'app_version': CloudConfig.APP_VERSION + '+n2', 'updated_at': new Date().toISOString() };
     const result = await Services.api.post('push_tokens?on_conflict=provider,token', JSON.stringify(body),
       'resolution=merge-duplicates,return=minimal');
     if (result.ok) {

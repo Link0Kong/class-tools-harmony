@@ -38,7 +38,7 @@ export class NotificationInputs {
     const nt = settings.noticeNew || settings.noticeDeadline || settings.noticeSignup;
     const flagsRequest = hw || nt ? BackgroundReads.marks(api, sid, dir) : undefined;
     const hwRequest = hw ? new HomeworkRepository(api).load(true) : undefined;
-    const ntRequest = nt ? new NoticesRepository(api, () => Date.now(), 0, () => sid, () => session.isAdmin, false).load(true) : undefined;
+    const ntRequest = nt ? new NoticesRepository(api, () => Date.now(), 0, () => sid, () => session.isAdmin, false, ctx).load(true) : undefined;
     const pollRequest = settings.voteNew || settings.voteResult ? new VoteRepository(api).list() : undefined;
     const classRequest = settings.classRemind ? new TimetableRepository(api, () => JsonBlob.asBlob(sections['tt'])).load(true) : undefined;
     result.tasks = await BackgroundReads.tasks(api, sid, dir);

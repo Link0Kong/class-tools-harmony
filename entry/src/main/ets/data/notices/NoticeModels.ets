@@ -16,6 +16,8 @@ export class NoticeRow {
   archived: boolean = false;
   ts: number = 0;
   audience: string = 'all';
+  serverPush: boolean = false;
+  interactive: boolean = false;
   overrideJson: string = '';
   hidden: boolean = false;
   editedAt: number = 0;
