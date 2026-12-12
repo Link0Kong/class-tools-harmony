@@ -55,7 +55,7 @@ export class ClassLeagueRepository {
 
   async load(force: boolean): Promise<ClassLeagueResult> {
     const sid: string = this.sidProvider().trim();
-    if (sid.length > 0 && sid !== this.cacheSid) {
+    if (sid !== this.cacheSid) {
       this.cacheSid = sid;
       this.cache = [];
       this.loadedOnce = false;
@@ -66,16 +66,19 @@ export class ClassLeagueRepository {
       return ClassLeagueResult.success(this.cache, true, '');
     }
     const result: ApiResult = await this.api.post(LEAGUE_PATH, '{}', '', true);
+    if (sid !== this.cacheSid || sid !== this.sidProvider().trim()) {
+      return ClassLeagueResult.failure('身份已切换，请刷新名单');
+    }
     if (!result.ok) {
       const message: string = result.error !== undefined ? result.error.displayMessage() : '团员名单加载失败';
-      if (this.loadedOnce) {
+      if (this.cache.length > 0) {
         return ClassLeagueResult.success(this.cache, true, message);
       }
       return ClassLeagueResult.failure(message);
     }
     const members: LeagueMember[] | undefined = parseLeague(result.value);
     if (members === undefined) {
-      if (this.loadedOnce) {
+      if (this.cache.length > 0) {
         return ClassLeagueResult.success(this.cache, true, '团员名单格式异常');
       }
       return ClassLeagueResult.failure('团员名单格式异常');
@@ -119,12 +122,12 @@ export function parseLeague(raw: string): LeagueMember[] | undefined {
   if (body === undefined) {
     return undefined;
   }
-  if (JsonBlob.asBoolean(JsonBlob.get(body, 'ok'), true) === false) {
+  if (!JsonBlob.asBoolean(JsonBlob.get(body, 'ok'), false)) {
     return undefined;
   }
   const seats: Object[] | undefined = JsonBlob.asArray(JsonBlob.get(body, 'seats'));
   if (seats === undefined) {
-    return [];
+    return undefined;
   }
   const out: LeagueMember[] = [];
   for (let i = 0; i < seats.length; i++) {
@@ -134,10 +137,15 @@ export function parseLeague(raw: string): LeagueMember[] | undefined {
     }
     const seat: number = JsonBlob.asNumber(JsonBlob.get(item, 'seat'), 0);
     const name: string = JsonBlob.asString(JsonBlob.get(item, 'name'), '').trim();
-    if (seat <= 0 || name.length === 0) {
+    if (!Number.isInteger(seat) || seat <= 0 || name.length === 0) {
       continue;
     }
-    out.push(new LeagueMember(Math.round(seat), name));
+    out.push(new LeagueMember(seat, name));
+  }
+  // 只有明确返回有效空名单才可缓存为 0 人。
+  const count: JsonValue | undefined = JsonBlob.get(body, 'count');
+  if (out.length === 0 && (seats.length > 0 || (count !== undefined && count !== 0))) {
+    return undefined;
   }
   out.sort((a: LeagueMember, b: LeagueMember) => a.seat - b.seat);
   return out;

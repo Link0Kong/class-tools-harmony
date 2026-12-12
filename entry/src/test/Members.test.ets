@@ -77,6 +77,9 @@ export default function membersTest() {
         expect(members[0].seat).assertEqual(1);
       }
       expect(parseLeague('{"ok":false}') === undefined).assertTrue();
+      expect(parseLeague('{"ok":true}') === undefined).assertTrue();
+      expect(parseLeague('{"ok":true,"seats":[{}]}') === undefined).assertTrue();
+      expect(parseLeague('{"ok":true,"count":2,"seats":[]}') === undefined).assertTrue();
       expect(parseLeague('') === undefined).assertTrue();
     });
   });
@@ -206,6 +209,24 @@ export default function membersTest() {
       const second: ClassLeagueResult = await repo.load(false);
       expect(second.fromCache).assertTrue();
       expect(api.postPaths.length).assertEqual(1);
+    });
+
+    it('invalid_reply_keeps_good_cache_and_only_confirmed_empty_clears_it', 0, async () => {
+      const api: FakeApi = new FakeApi();
+      const repo: ClassLeagueRepository = new ClassLeagueRepository(api, () => SID);
+      api.leagueBody = leagueBody([seatJson(3, '甲')]);
+      await repo.load(false);
+      api.leagueBody = '{"ok":true}';
+      const cached: ClassLeagueResult = await repo.load(true);
+      expect(cached.fromCache).assertTrue();
+      expect(cached.members.length).assertEqual(1);
+      api.leagueBody = leagueBody([]);
+      const empty: ClassLeagueResult = await repo.load(true);
+      expect(empty.ok).assertTrue();
+      expect(empty.members.length).assertEqual(0);
+      api.failPosts = true;
+      const error: ClassLeagueResult = await repo.load(true);
+      expect(error.ok).assertFalse();
     });
 
     it('failure_without_cache_is_failure', 0, async () => {

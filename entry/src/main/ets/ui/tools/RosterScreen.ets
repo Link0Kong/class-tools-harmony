@@ -38,8 +38,9 @@ export struct RosterScreen {
       this.loading = true;
     }
     this.errorMsg = '';
+    const leagueRequest: Promise<ClassLeagueResult> = Services.league.load(force);
     const membersResult: ClassMembersResult = await Services.members.load(force);
-    const leagueResult: ClassLeagueResult = await Services.league.load(force);
+    const leagueResult: ClassLeagueResult = await leagueRequest;
     this.classMembers = membersResult.members;
     this.leagueMembers = leagueResult.members;
     if (!membersResult.ok) {
@@ -61,8 +62,11 @@ export struct RosterScreen {
     return [MemberCategory.ALL, MemberCategory.COMMITTEE, MemberCategory.LEAGUE];
   }
 
-  private countOf(category: MemberCategory): number {
-    return this.counts().of(category);
+  private countOf(category: MemberCategory): string {
+    if (category === MemberCategory.LEAGUE && this.leagueError.length > 0) {
+      return '—';
+    }
+    return this.counts().of(category).toString();
   }
 
   @Builder
@@ -72,7 +76,7 @@ export struct RosterScreen {
         .fontSize(Tokens.F_LABEL)
         .fontWeight(this.category === category ? FontWeight.Medium : FontWeight.Regular)
         .fontColor(this.category === category ? '#FFFFFF' : Tokens.TEXT_SECONDARY)
-      Text('' + this.countOf(category))
+      Text(this.countOf(category))
         .fontSize(Tokens.F_CAPTION)
         .fontColor(this.category === category ? '#E8F2EF' : Tokens.TEXT_TERTIARY)
     }
@@ -173,11 +177,16 @@ export struct RosterScreen {
           }.padding({ left: PageInsets.HORIZONTAL, right: PageInsets.HORIZONTAL, top: 10 })
 
           if (this.entries().length === 0) {
-            Column() {
+            Column({ space: 12 }) {
               Text(this.category === MemberCategory.LEAGUE && this.leagueError ? this.leagueError :
                 (this.query.length > 0 ? '没有匹配的成员' : '暂无数据'))
                 .fontSize(Tokens.F_LABEL)
                 .fontColor(Tokens.TEXT_TERTIARY)
+              if (this.category === MemberCategory.LEAGUE && this.leagueError.length > 0) {
+                Button('重试').onClick(() => {
+                  this.reload(true);
+                })
+              }
             }
             .width('100%')
             .layoutWeight(1)
