@@ -100,7 +100,7 @@ export class CloudSpaceApi {
 
   stateSpec(sessionId: string, since: number): CloudSpaceRequestSpec {
     const path: string = '/state?sessionId=' + encodeURIComponent(sessionId)
-      + '&all=1&ppt=1&since=' + Math.max(0, Math.floor(since));
+      + '&all=1&ppt=1&confirm=1&since=' + Math.max(0, Math.floor(since));
     return CloudSpaceApi.spec('GET', path);
   }
 
@@ -377,6 +377,7 @@ export class CloudSpaceApi {
       expired ? '' : downloadUrl,
       expired,
       uploadedAt);
+    file.uploadId = JsonBlob.asString(JsonBlob.get(blob, 'uploadId'), '');
     file.conversion = CloudSpaceApi.conversion(JsonBlob.asBlob(blob["conversion"]));
     return file;
   }

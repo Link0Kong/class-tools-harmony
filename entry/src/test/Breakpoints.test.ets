@@ -112,7 +112,9 @@ export default function breakpointsTest() {
       expect(ids.indexOf('stats') >= 0).assertTrue();
       expect(ids.indexOf('knowledge') >= 0).assertTrue();
       expect(ids.indexOf('ppt')).assertEqual(-1);
-      expect(ids.length).assertEqual(17);
+      expect(ToolCatalog.directoryId('ppt')).assertEqual('file');
+      expect(ids.indexOf('chsi') >= 0).assertTrue();
+      expect(ids.length).assertEqual(18);
     });
 
     it('ids_unique_and_features_present', 0, () => {

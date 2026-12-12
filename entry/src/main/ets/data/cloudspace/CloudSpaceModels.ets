@@ -78,6 +78,7 @@ export class DropAsset {
 }
 
 export class CloudSpaceFile {
+  uploadId: string = '';
   conversion: DropConversion | undefined = undefined;
 
   canConvert(): boolean {

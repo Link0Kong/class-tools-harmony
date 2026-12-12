@@ -38,9 +38,10 @@ export default function cloudSpaceTest() {
     });
     it('full_listing_capability_attempt_and_private_manifest', 0, () => {
       const api = new CloudSpaceApi('https://qa.invalid/drop');
-      expect(api.stateSpec('s1', 500).path.indexOf('&all=1&ppt=1') >= 0).assertTrue();
-      const state = CloudSpaceApi.parseState(JSON.parse('{"events":[],"files":[{"at":1,"id":"f","name":"deck.pptx","size":5,"downloadUrl":"x","conversion":{"status":"failed","attempt":2}}],"pptConversion":true}') as Blob);
+      expect(api.stateSpec('s1', 500).path.indexOf('&all=1&ppt=1&confirm=1') >= 0).assertTrue();
+      const state = CloudSpaceApi.parseState(JSON.parse('{"events":[],"files":[{"at":1,"id":"f","uploadId":"up-test","name":"deck.pptx","size":5,"downloadUrl":"x","conversion":{"status":"failed","attempt":2}}],"pptConversion":true}') as Blob);
       expect(state.files!.length).assertEqual(1);
+      expect(state.files![0].uploadId).assertEqual('up-test');
       expect(state.pptConversion).assertTrue();
       expect(state.files![0].canConvert()).assertTrue();
       expect(api.conversionSpec('s1', 'f', true, state.files![0].conversion!.attempt).bodyText).assertEqual('{"sessionId":"s1","retryAttempt":2}');

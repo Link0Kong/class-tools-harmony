@@ -1,11 +1,12 @@
 import { PageInsets } from '../theme/PageInsets';
 import { LiveActivity } from '../../data/notify/LiveActivity';
 import { NotificationDelivery } from '../../data/notify/NotificationDelivery';
+import { FileJob, fileQueue } from '../../data/cloudspace/FileQueue';
 ﻿import { showFeedback } from '../components/AppFeedback';
 import { Services } from '../../app/Services';
 import { DropAsset, CloudSpaceFile, CloudSpaceSnapshot, CloudSpaceResult } from '../../data/cloudspace/CloudSpaceModels';
 import { CloudSpaceLogic } from '../../data/cloudspace/CloudSpaceLogic';
-import { CloudSpaceRepository, PickedFile } from '../../data/cloudspace/CloudSpaceRepository';
+import { CloudSpaceRepository } from '../../data/cloudspace/CloudSpaceRepository';
 import { Tokens } from '../theme/Tokens';
 import { Immersive } from '../theme/Immersive';
 import { Breakpoints } from '../theme/Breakpoints';
@@ -39,9 +40,12 @@ export struct FileTransferScreen {
   @State private expiredCount: number = 0;
   @State private statusMsg: string = '';
   @State private errorMsg: string = '';
-  @State private uploading: boolean = false;
-  @State private uploadName: string = '';
-  @State private uploadPercent: number = 0;
+  @State private jobs: FileJob[] = [];
+  private listener = (rows: FileJob[], refresh: boolean): void => {
+    if (!this.visible) return;
+    this.jobs = rows;
+    if (refresh) this.refresh(false);
+  };
   @State private uploadStateText: string = '';
   @State private downloadingId: string = '';
   @State private layoutWidth: number = 0;
@@ -54,17 +58,14 @@ export struct FileTransferScreen {
 
   aboutToAppear(): void {
     this.visible = true;
+    fileQueue.attach(this.repo(), Services.currentSid, this.listener);
     this.refresh(true);
-    // 列表刷新从 5s 降到 15s：文件传输不是强实时场景，避免后台频繁网络请求与重渲染
-    this.pollTimer = setInterval(() => {
-      if (!this.uploading) {
-        this.refresh(false);
-      }
-    }, 15000);
+    this.pollTimer = setInterval(() => { this.refresh(false); }, 5000);
   }
 
   aboutToDisappear(): void {
     this.visible = false;
+    if (fileQueue.listener === this.listener) fileQueue.listener = undefined;
     if (this.pollTimer >= 0) {
       clearInterval(this.pollTimer);
       this.pollTimer = -1;
@@ -72,6 +73,7 @@ export struct FileTransferScreen {
   }
 
   private applySnapshot(snapshot: CloudSpaceSnapshot): void {
+    fileQueue.reconcile(snapshot);
     this.connected = snapshot.connected();
     const target = snapshot.files.find((item: CloudSpaceFile) => item.id === this.targetFile);
     this.files = target ? [target].concat(snapshot.files.filter((item: CloudSpaceFile) => item.id !== target.id)) : snapshot.files;
@@ -109,57 +111,39 @@ export struct FileTransferScreen {
           this.statusMsg = '目标文件已到期或已被移除';
         }
       }
-      if (force) {
-        this.errorMsg = '';
-      }
+      this.errorMsg = '';
       return;
+    }
+    if (result.error?.status === 404 && owner.snapshot().session !== undefined) {
+      owner.reset();
+      this.applySnapshot(owner.snapshot());
     }
     this.loading = false;
     this.errorMsg = result.error !== undefined ? result.error.displayMessage() : '云空间加载失败，请稍后重试';
   }
 
   private async pickAndUpload(): Promise<void> {
-    if (this.uploading) {
-      return;
-    }
-    this.errorMsg = '';
-    const picked: PickedFile | undefined = await this.repo().pickFile();
-    if (picked === undefined) {
-      return;
-    }
-    if (picked.sizeBytes <= 0) {
-      showFeedback(this.getUIContext(), '空文件无法上传（0 字节）');
-      return;
-    }
-    this.uploading = true;
-    this.uploadName = picked.name;
-    this.uploadPercent = 0;
-    this.uploadStateText = '准备上传…';
-    const owner = this.repo();
-    const sid = Services.currentSid;
-    const job = 'upload-' + Date.now() + '-' + picked.sizeBytes;
-    const activity = NotificationDelivery.id('drop:' + sid + ':' + job);
-    LiveActivity.upload(activity, sid, picked.name, -1, '准备文件', 'file', job);
-    const result: CloudSpaceResult<CloudSpaceFile> = await owner.upload(picked,
-      (progress) => {
-        const percent = CloudSpaceLogic.uploadPercent(progress.sentBytes, progress.totalBytes);
-        LiveActivity.upload(activity, sid, picked.name, progress.totalBytes > 0 ? percent : -1, '上传中', 'file', job);
-        if (!this.visible || sid !== Services.currentSid) return;
-        this.uploadPercent = percent;
-        this.uploadStateText = CloudSpaceLogic.uploadStateText(progress.state, progress.message);
-      });
-    await LiveActivity.finishUpload(activity, sid, picked.name, result.ok ? '上传完成' :
-      (result.error?.displayMessage() ?? '上传失败'), result.value?.id ?? '');
-    if (!this.visible || sid !== Services.currentSid) return;
-    this.uploading = false;
-    if (result.ok) {
-      this.uploadPercent = 100;
-      this.uploadStateText = '已上传';
-      showFeedback(this.getUIContext(), '已上传「' + CloudSpaceLogic.safeName(picked.name) + '」· 保留 72 小时');
-      await this.refresh(true);
-    } else {
-      showFeedback(this.getUIContext(), result.error !== undefined ? result.error.displayMessage() : '上传失败，请重试');
-    }
+    const repo = this.repo();
+    const files = await repo.pickFiles();
+    if (repo !== this.repo() || !repo.isCurrent()) return;
+    if (files.length > 0) fileQueue.add(files);
+  }
+
+  private taskAction(job: FileJob): void {
+    if (job.state === 'check') {
+      AlertDialog.show({ title: '重新上传？', message: '上次上传可能已成功，继续可能出现重复文件。',
+        primaryButton: { value: '取消', action: () => {} },
+        secondaryButton: { value: '重新上传', action: () => fileQueue.action(job.id, true) } });
+    } else fileQueue.action(job.id, job.state === 'error');
+  }
+
+  private manageSpace(): void {
+    const snapshot = this.repo().snapshot();
+    AlertDialog.show({ title: '空间管理',
+      message: '共 ' + snapshot.files.length + ' 个文件 · 已占用 ' + CloudSpaceLogic.fmtSize(snapshot.totalBytes()) + ' · 保留 3 天',
+      systemMaterial: Immersive.dialogMaterial(),
+      primaryButton: { value: '关闭', action: () => {} },
+      secondaryButton: { value: '清空全部云端文件', fontColor: Tokens.INK_DANGER, action: () => this.confirmClear() } });
   }
 
   private async downloadFile(file: CloudSpaceFile): Promise<void> {
@@ -255,8 +239,8 @@ export struct FileTransferScreen {
 
   private confirmClear(): void {
     AlertDialog.show({
-      title: '清空云空间',
-      message: '将删除本账号云空间内的全部文件（同账号所有设备）并重新开一个空空间。',
+      title: '清空全部云端文件？',
+      message: '同账号所有设备的中转文件和未完成的上传将被删除，且不可恢复。',
       systemMaterial: Immersive.dialogMaterial(),
       primaryButton: {
         value: '取消',
@@ -275,7 +259,9 @@ export struct FileTransferScreen {
 
   private async clearSpace(): Promise<void> {
     this.loading = true;
-    const result = await this.repo().clearSpace();
+    const owner = this.repo();
+    const result = await owner.clearSpace();
+    if (!this.visible || owner !== this.repo()) return;
     this.loading = false;
     if (result.ok && result.value !== undefined) {
       this.applySnapshot(result.value);
@@ -305,63 +291,36 @@ export struct FileTransferScreen {
   uploadBar() {
     Column() {
       Row() {
-        Text('临时云空间')
-          .fontSize(Tokens.F_LABEL)
-          .fontWeight(FontWeight.Bold)
-          .fontColor(Tokens.TEXT_PRIMARY)
-          .layoutWeight(1)
-        Text('保留 72 小时 · 同账号跨设备')
-          .fontSize(Tokens.F_CAPTION)
-          .fontColor(Tokens.TEXT_TERTIARY)
-      }
-      .width('100%')
-
-      Text('上传的文件自完成起 3 天后自动删除；不限制文件大小（8 MiB 分片）。')
-        .fontSize(Tokens.F_CAPTION)
-        .fontColor(Tokens.TEXT_TERTIARY)
-        .width('100%')
-        .margin({ top: 4 })
-
-      Button(this.uploading ? '上传中…' : '选择文件上传')
-        .width('100%')
-        .height(44)
-        .margin({ top: 10 })
-        .backgroundColor(this.uploading ? Tokens.FILL_MUTED : Tokens.FILL_TEAL)
-        .fontColor('#FFFFFF')
-        .borderRadius(Tokens.RADIUS_PILL)
-        .enabled(!this.uploading)
-        .onClick(() => {
-          this.pickAndUpload();
-        })
-
-      if (this.uploading) {
-        Column() {
-          Row() {
-            Text(this.uploadName)
-              .fontSize(Tokens.F_CAPTION)
-              .fontColor(Tokens.TEXT_SECONDARY)
-              .layoutWeight(1)
-              .maxLines(1)
-              .textOverflow({ overflow: TextOverflow.Ellipsis })
-            Text(this.uploadPercent + '%')
-              .fontSize(Tokens.F_CAPTION)
-              .fontColor(Tokens.INK_TEAL)
-          }
-          .width('100%')
-          Progress({ value: this.uploadPercent, total: 100, type: ProgressType.Linear })
-            .width('100%')
-            .height(4)
-            .margin({ top: 6 })
-            .color(Tokens.MIST_TEAL)
-            .backgroundColor(Tokens.DIVIDER)
-          Text(this.uploadStateText)
-            .fontSize(Tokens.F_CAPTION)
-            .fontColor(Tokens.TEXT_TERTIARY)
-            .width('100%')
-            .margin({ top: 4 })
-        }
-        .width('100%')
-        .margin({ top: 10 })
+        Text('同账号互传 · 保留 3 天').fontSize(Tokens.F_CAPTION).fontColor(Tokens.TEXT_SECONDARY).layoutWeight(1)
+        Button('班级课件').onClick(() => this.onOpenClassDecks())
+      }.width('100%')
+      Button('＋ 发送文件').width('100%').height(44).margin({ top: 10 })
+        .backgroundColor(Tokens.FILL_TEAL).fontColor('#FFFFFF').borderRadius(Tokens.RADIUS_PILL)
+        .enabled(this.connected).onClick(() => { this.pickAndUpload(); })
+      if (this.jobs.length > 0) {
+        List({ space: 10 }) {
+          ForEach(this.jobs, (job: FileJob) => {
+            ListItem() {
+              Row({ space: 8 }) {
+                Column({ space: 4 }) {
+                  Text(job.file.name).fontColor(Tokens.TEXT_PRIMARY).fontSize(Tokens.F_LABEL)
+                    .maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis })
+                  Progress({ value: job.percent, total: 100, type: ProgressType.Linear })
+                    .width('100%').height(4).color(Tokens.MIST_TEAL).backgroundColor(Tokens.DIVIDER)
+                  Text(job.message + ' · ' + job.percent + '%').fontColor(Tokens.TEXT_SECONDARY).fontSize(Tokens.F_CAPTION)
+                }.layoutWeight(1).alignItems(HorizontalAlign.Start)
+                if (job.state === 'error' || job.state === 'check') {
+                  Button('移除').type(ButtonType.Normal).backgroundColor(Color.Transparent)
+                    .fontColor(Tokens.TEXT_SECONDARY).onClick(() => fileQueue.action(job.id, false))
+                }
+                if (job.state !== 'finish' && job.state !== 'done') {
+                  Button(job.state === 'check' ? '重新上传' : job.state === 'error' ? '重试' : '取消')
+                    .onClick(() => this.taskAction(job))
+                }
+              }.width('100%')
+            }
+          }, (job: FileJob) => job.id + job.state + job.message + job.percent)
+        }.width('100%').height(Math.min(this.jobs.length * 78, 236)).margin({ top: 12 })
       }
     }
     .width('100%')
@@ -461,7 +420,7 @@ export struct FileTransferScreen {
   fileList() {
     Column() {
       Row() {
-        Text('文件')
+        Text('最近文件')
           .fontSize(Tokens.F_LABEL)
           .fontWeight(FontWeight.Bold)
           .fontColor(Tokens.TEXT_PRIMARY)
@@ -514,22 +473,19 @@ export struct FileTransferScreen {
       PageHeader({
       progress: this.headerFade,
         title: '文件传输',
-        actionText2: '清空空间',
+        actionText2: '•••',
         scroller: this.scroller,
         onBack: () => {
           this.onClose();
         },
         onAction2: () => {
-          this.confirmClear();
+          this.manageSpace();
         }
       }) {
         Column() {
           Refresh({ refreshing: $$this.refreshing }) {
             Scroll(this.scroller) {
         Column() {
-          Button('班级课件')
-            .alignSelf(ItemAlign.Start)
-            .onClick(() => this.onOpenClassDecks())
           this.uploadBar()
           this.fileList()
 
@@ -548,7 +504,7 @@ export struct FileTransferScreen {
               .margin({ top: 10 })
           }
 
-          Text('班级 token 只在请求头中传输；文件只临时中转，不做持久化/病毒扫描，请勿存放重要资料。')
+          Text('文件上传完成后保留 72 小时，请及时下载。')
             .fontSize(Tokens.F_CAPTION)
             .fontColor(Tokens.TEXT_TERTIARY)
             .width('100%')

@@ -127,6 +127,7 @@ export class CloudSpaceRepository {
       return CloudSpaceResult.failure<CloudSpaceSnapshot>(
         result.error !== undefined ? result.error : CloudSpaceErrors.parse());
     }
+    if (session.id !== this.session?.id) return CloudSpaceResult.failure<CloudSpaceSnapshot>(CloudSpaceErrors.local('会话已更新'));
     const state = CloudSpaceApi.parseState(result.value!);
     const merged = CloudSpaceLogic.applyEvents(force ? [] : this.files, force ? [] : this.expiredIds, state.events);
     this.session = state.session !== undefined ? state.session : session;
@@ -217,41 +218,31 @@ export class CloudSpaceRepository {
 
   // ---- 上传 ---------------------------------------------------------------
 
-  /** 打开文件选择器（任意类型，单选）；取消返回 undefined。 */
-  async pickFile(): Promise<PickedFile | undefined> {
+  async pickFiles(): Promise<PickedFile[]> {
     const context = AppGlobal.context;
-    if (context === undefined) {
-      return undefined;
-    }
+    if (context === undefined) return [];
+    const files: PickedFile[] = [];
     try {
-      const options: picker.DocumentSelectOptions = new picker.DocumentSelectOptions();
-      options.maxSelectNumber = 1;
-      const viewPicker: picker.DocumentViewPicker = new picker.DocumentViewPicker(context);
-      const uris: string[] = await viewPicker.select(options);
-      if (uris.length === 0) {
-        return undefined;
+      const options = new picker.DocumentSelectOptions();
+      options.maxSelectNumber = 20;
+      const uris = await new picker.DocumentViewPicker(context).select(options);
+      for (const uri of uris) {
+        const picked = new PickedFile();
+        picked.uri = uri;
+        picked.name = CloudSpaceLogic.safeName(CloudSpaceRepository.baseName(uri));
+        picked.mimeType = CloudSpaceLogic.mimeOf(picked.name);
+        try {
+          const file: fs.File = fs.openSync(uri, fs.OpenMode.READ_ONLY);
+          try { picked.sizeBytes = fs.statSync(file.fd).size; } finally { fs.closeSync(file); }
+        } catch (e) {
+          picked.sizeBytes = 0;
+        }
+        files.push(picked);
       }
-      const uri: string = uris[0];
-      const name: string = CloudSpaceRepository.baseName(uri);
-      let size: number = 0;
-      try {
-        const file: fs.File = fs.openSync(uri, fs.OpenMode.READ_ONLY);
-        size = fs.statSync(file.fd).size;
-        fs.closeSync(file);
-      } catch (e) {
-        size = 0;
-      }
-      const picked: PickedFile = new PickedFile();
-      picked.uri = uri;
-      picked.name = CloudSpaceLogic.safeName(name);
-      picked.sizeBytes = size;
-      picked.mimeType = CloudSpaceLogic.mimeOf(picked.name);
-      return picked;
     } catch (e) {
-      const err: BusinessError = e as BusinessError;
-      Log.w(TAG, '选择文件失败 code=' + err.code);
-      return undefined;
+      Log.w(TAG, '选择文件失败 code=' + (e as BusinessError).code);
     }
+    return files;
   }
 
   /**
@@ -260,7 +251,9 @@ export class CloudSpaceRepository {
    * 失败语义：任何一片失败都立即停止（服务端残留分片由 24h 清理线程回收，重传同 index 可覆盖）。
    */
   async upload(picked: PickedFile,
-    onProgress: (progress: CloudSpaceUploadProgress) => void): Promise<CloudSpaceResult<CloudSpaceFile>> {
+    onProgress: (progress: CloudSpaceUploadProgress) => void,
+    active: () => boolean = () => true,
+    confirming: (uploadId: string) => void = () => {}): Promise<CloudSpaceResult<CloudSpaceFile>> {
     const size: number = Math.floor(picked.sizeBytes);
     if (size <= 0) {
       return CloudSpaceResult.failure<CloudSpaceFile>(CloudSpaceErrors.local('空文件无法上传（0 字节）'));
@@ -313,6 +306,9 @@ export class CloudSpaceRepository {
     }
     try {
       for (let i = 0; i < plan.chunks.length; i++) {
+        if (!active() || sessionId !== this.session?.id) {
+          return CloudSpaceResult.failure<CloudSpaceFile>(CloudSpaceErrors.local('上传已取消'));
+        }
         const chunk = plan.chunks[i];
         const length: number = chunk.size();
         if (length <= 0) {
@@ -346,7 +342,11 @@ export class CloudSpaceRepository {
         }
         onProgress(new CloudSpaceUploadProgress(CloudSpaceUploadState.UPLOADING, chunk.endExclusive, size));
       }
-      onProgress(new CloudSpaceUploadProgress(CloudSpaceUploadState.UPLOADING, size, size, '正在完成…'));
+      if (!active() || sessionId !== this.session?.id) {
+        return CloudSpaceResult.failure<CloudSpaceFile>(CloudSpaceErrors.local('上传已取消'));
+      }
+      confirming(init.uploadId);
+      onProgress(new CloudSpaceUploadProgress(CloudSpaceUploadState.UPLOADING, size, size, '正在确认'));
       const finishResult: CloudSpaceResult<Blob> =
         await this.request(this.api.finishSpec(sessionId, init.uploadId));
       if (!finishResult.ok) {
@@ -354,6 +354,9 @@ export class CloudSpaceRepository {
           finishResult.error !== undefined ? finishResult.error.displayMessage() : '上传完成失败'));
         return CloudSpaceResult.failure<CloudSpaceFile>(
           finishResult.error !== undefined ? finishResult.error : CloudSpaceErrors.parse());
+      }
+      if (!active() || sessionId !== this.session?.id) {
+        return CloudSpaceResult.failure<CloudSpaceFile>(CloudSpaceErrors.local('会话已结束'));
       }
       const finished: CloudSpaceFile | undefined = CloudSpaceApi.parseFinishedFile(finishResult.value!);
       if (finished === undefined) {
