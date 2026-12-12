@@ -20,6 +20,7 @@ import { PptScreen } from './PptScreen';
 import { RollScreen } from './RollScreen';
 import { DiagScreen } from './DiagScreen';
 import { StatsScreen } from './StatsScreen';
+import { ChsiScreen } from './ChsiScreen';
 import { JwScreen } from './JwScreen';
 import { MapScreen } from './MapScreen';
 import { FileTransferScreen } from './FileTransferScreen';
@@ -161,6 +162,8 @@ export struct ToolScreen {
           this.onClose();
         }
       })
+    } else if (this.toolId === 'chsi') {
+      ChsiScreen({ onClose: this.onClose })
     } else if (this.toolId === 'jw') {
       JwScreen({
         onClose: () => {

@@ -73,6 +73,8 @@ export class ToolCatalog {
     new ToolDef('stats', '统计', AppSymbols.STATS, '仅管理员 · 访问次数 · 设备', ToolCatalog.TEAL,
       ToolCategory.SYSTEM,
       ['账号访问次数与排名', '趋势 / 登录端 / 版本 / 设备分布', '账号明细可展开（不显示学号）']),
+    new ToolDef('chsi', '学信网', AppSymbols.JW, '学籍 · 学历 · 学位', ToolCatalog.BLUE, ToolCategory.STUDY,
+      ['个人档案与教育经历', '本机导入报告', '可选加密同步']),
     new ToolDef('jw', '教务', AppSymbols.JW, '成绩、课表与空教室', ToolCatalog.BLUE, ToolCategory.STUDY,
       ['一键查全或按栏目查询本人记录', '按日期和节次查询校方确认的空教室', '在校方页面认证与办理业务']),
     new ToolDef('knowledge', '知识工坊', AppSymbols.JW, '知识广场 · 互动阅读', ToolCatalog.TEAL, ToolCategory.STUDY,
