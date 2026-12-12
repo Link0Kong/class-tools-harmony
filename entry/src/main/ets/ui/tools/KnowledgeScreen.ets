@@ -1,3 +1,4 @@
+import { pasteboard } from '@kit.BasicServicesKit';
 import { image } from '@kit.ImageKit';
 import { fileIo as fs, picker } from '@kit.CoreFileKit';
 import { AppGlobal } from '../../app/AppGlobal';
@@ -64,6 +65,10 @@ export struct KnowledgeScreen {
         if(next.key!==this.view.key)this.scroller.scrollEdge(Edge.Top);
         this.inputs={};next.cards.forEach((c:KCard)=>c.fields.forEach((f:KField)=>{this.inputs[f.id]=f.value;}));
         this.generation++;this.view=next;this.failure='';
+        if(next.jump){
+          const index=next.cards.findIndex((row:KCard)=>row.anchor===next.jump);
+          if(index>=0)setTimeout(()=>{if(this.active)this.scroller.scrollToIndex(index);},30);
+        }
       }
       out.effects.forEach((e:KEffect)=>{this.effect(e);});
     }catch(e){this.failure=(e as Error).message || '无法打开知识工坊';}
@@ -75,12 +80,21 @@ export struct KnowledgeScreen {
         const runtime=e.kind==='offlineRuntime';
         const r=await this.service.request(e.path || '',e.method || 'GET',e.body || '',e.anonymous || false,runtime);
         reply.status=r.responseCode;reply.data=runtime?String(r.result):JSON.parse(String(r.result)) as Object;
-      }else if(e.kind==='save' || e.kind==='poster'){
+      }else if(e.kind==='copy'){
+        await pasteboard.getSystemPasteboard().setData(pasteboard.createData(pasteboard.MIMETYPE_TEXT_PLAIN,e.text||''));
+      }else if(e.kind==='delay'){
+        await new Promise<void>((done:()=>void)=>{setTimeout(done,Number(e.text));});
+      }else if(e.kind==='save' || e.kind==='poster'||e.kind==='file'){
         const ctx=AppGlobal.context;if(!ctx)throw new Error('系统文件选择器暂不可用');
         const options=new picker.DocumentSaveOptions();options.newFileNames=[(e.name || '知识文章').replace(/[\\/:*?"<>|]/g,'_')];
         const targets=await new picker.DocumentViewPicker(ctx).save(options);
         if(targets.length){
-          const output: ArrayBuffer | string = e.kind === 'poster' ? await this.service.poster(e.text || '') : e.text || '';
+          let output: ArrayBuffer | string = e.kind === 'poster' ? await this.service.poster(e.text || '') : e.text || '';
+          if(e.kind==='file'){
+            const r=await this.service.request(e.path||'','GET','',e.anonymous||false,false,true);
+            if(r.responseCode!==200)throw new Error('文件不可用，请重新验证权限');
+            output=r.result as ArrayBuffer;
+          }
           const file=fs.openSync(targets[0],fs.OpenMode.WRITE_ONLY|fs.OpenMode.TRUNC);
           try { await fs.write(file.fd,output); } finally { fs.closeSync(file); }
         }
@@ -104,7 +118,7 @@ export struct KnowledgeScreen {
   @Builder private card(c:KCard){
     Column({space:8}){
       if(c.title){Text(c.title).fontSize(20).fontWeight(FontWeight.Medium).fontColor(Tokens.TEXT_PRIMARY)}
-      ForEach(c.lines,(line:string)=>{Text(line).fontSize(16).fontColor(Tokens.TEXT_PRIMARY).copyOption(CopyOptions.LocalDevice)},(s:string,i:number)=>i+'-'+s)
+      ForEach(c.lines,(line:string)=>{Text(line).fontSize(16*(this.view.scale||1)).fontColor(Tokens.TEXT_PRIMARY).copyOption(CopyOptions.LocalDevice)},(s:string,i:number)=>i+'-'+s)
       ForEach(c.media,(m:KMedia)=>{KnowledgePicture({item:m,service:this.service})},(m:KMedia)=>m.path || m.svg || m.alt)
       if(c.graph.length){KnowledgeGraph({curves:c.graph})}
       if(c.table.length){Scroll(){Column(){ForEach(c.table,(row:string[])=>{Row(){ForEach(row,(v:string)=>{Text(v).width(100).padding(4).fontSize(14)},(v:string,i:number)=>i+'-'+v)}},(row:string[],i:number)=>i+'-'+row.join('|'))}}.scrollable(ScrollDirection.Horizontal).width('100%')}
@@ -121,7 +135,9 @@ export struct KnowledgeScreen {
         if(this.view.loading){LoadingProgress().width(26).height(26)}
         if(this.failure || this.view.message){Text(this.failure || this.view.message).fontColor(Tokens.TEXT_SECONDARY)}
         List({space:10,scroller:this.scroller}){ForEach(this.view.cards,(c:KCard)=>{ListItem(){this.card(c)}},(c:KCard,i:number)=>this.generation+'-'+i)}
-          .width('100%').layoutWeight(1).onVisibleAreaChange([0.0,0.1],(visible:boolean)=>{if(visible)this.send({type:'resume'});})
+          .width('100%').layoutWeight(1).onScrollIndex((first:number,last:number)=>{
+            if(this.view.key.startsWith('article/'))this.send({type:'viewport',key:this.view.cards[first]?.anchor||'',more:last>=this.view.cards.length-2,values:this.inputs});
+          }).onVisibleAreaChange([0.0,0.1],(visible:boolean)=>{if(visible)this.send({type:'resume'});})
       }.width('100%').height('100%')
     }
   }

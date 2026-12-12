@@ -31,6 +31,7 @@ export interface KMedia {
 export interface KCurve { label: string; points: number[][] }
 
 export interface KCard {
+  anchor?:string;
   title: string;
   lines: string[];
   style: string;
@@ -42,6 +43,8 @@ export interface KCard {
 }
 
 export interface KPage {
+  jump?:string;
+  scale?:number;
   key: string;
   title: string;
   message: string;
@@ -65,6 +68,7 @@ export interface KEffect {
 export interface KUpdate { page: KPage | null; effects: KEffect[] }
 
 export interface KEvent {
+  more?:boolean;
   type: string;
   key?: string;
   id?: number;
@@ -105,7 +109,7 @@ export class KnowledgeService {
     runtime: boolean = false, binary: boolean = false): Promise<http.HttpResponse> {
     const sid = this.sid;
     this.checkIdentity(sid);
-    if (!runtime && (!/^(me|articles|feed|preferences|notes)([/?]|$)/.test(path) ||
+    if (!runtime && (!/^(me|articles|feed|preferences|notes|catalog)([/?]|$)/.test(path) ||
       path.includes('\\') || /#|(^|\/)\.\.([/?]|$)|%2e/i.test(path))) {
       throw new Error('无效知识接口');
     }
@@ -120,14 +124,14 @@ export class KnowledgeService {
     const connection = http.createHttp();
     this.requests.add(connection);
     const options: http.HttpRequestOptions = {
-      method: method === 'PUT' ? http.RequestMethod.PUT : method === 'POST' ? http.RequestMethod.POST : http.RequestMethod.GET,
+      method: method === 'DELETE' ? http.RequestMethod.DELETE : method === 'PUT' ? http.RequestMethod.PUT : method === 'POST' ? http.RequestMethod.POST : http.RequestMethod.GET,
       header: headers,
       expectDataType: binary ? http.HttpDataType.ARRAY_BUFFER : http.HttpDataType.STRING,
       usingCache: false,
       maxRedirects: 0,
       connectTimeout: 10000,
       readTimeout: 24000,
-      maxLimit: binary ? 4 * 1024 * 1024 : 12 * 1024 * 1024,
+      maxLimit: binary ? (path.includes("/exports/")?64:4) * 1024 * 1024 : 12 * 1024 * 1024,
     };
     if (method !== 'GET') options.extraData = body;
     try {
