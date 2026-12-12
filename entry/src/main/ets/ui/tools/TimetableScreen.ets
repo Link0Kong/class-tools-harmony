@@ -1,3 +1,4 @@
+import { JwScreen } from './JwScreen';
 import { PageInsets } from '../theme/PageInsets';
 import { showFeedback } from '../components/AppFeedback';
 ﻿import { AppGlobal } from '../../app/AppGlobal';
@@ -26,7 +27,7 @@ import { Breakpoints } from '../theme/Breakpoints';
 
 const ROW_H: number = 46;
 const TIME_W: number = 46;
-const JW_URL: string = 'http://210.34.74.77/sso.jsp';
+
 const ALL_DAYS: number[] = [0, 1, 2, 3, 4, 5, 6];
 const WEEK_PERIODS: number[] = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
 
@@ -84,6 +85,7 @@ export struct TimetableScreen {
   @Prop focus: TimetableFocus | undefined = undefined;
   private focusApplied: boolean = false;
   private detailBack: () => boolean = () => {
+    if (this.showJw) { this.closeJw(); return true; }
     if (!this.detailOpen) return false;
     this.closeCourse();
     return true;
@@ -552,23 +554,11 @@ export struct TimetableScreen {
     });
   }
 
-  private openJw(): void {
-    const context = AppGlobal.context;
-    if (context === undefined) {
-      this.errorMsg = '无法打开教务系统';
-      return;
-    }
-    try {
-      context.startAbility({
-        action: 'ohos.want.action.viewData',
-        entities: ['entity.system.browsable'],
-        uri: JW_URL
-      }).catch(() => {
-        this.errorMsg = '无法打开浏览器';
-      });
-    } catch (e) {
-      this.errorMsg = '无法打开浏览器';
-    }
+  @State private showJw: boolean = false;
+
+  private closeJw(): void {
+    this.showJw = false;
+    this.reload(true);
   }
 
   @Builder
@@ -1537,16 +1527,16 @@ export struct TimetableScreen {
 
       Row() {
         Text(this.source === '我的课表'
-          ? '个人课表来自网页/安卓端教务登录同步'
-          : '个人课表需在网页/安卓端完成教务登录后同步')
+          ? '可在我的教务更新个人课表'
+          : '可在我的教务同步个人课表')
           .fontSize(10)
           .fontColor(Tokens.TEXT_TERTIARY)
           .layoutWeight(1)
-        Text('教务系统')
+        Text('我的教务')
           .fontSize(10)
           .fontColor(Tokens.INK_BLUE)
           .onClick(() => {
-            this.openJw();
+            this.showJw = true;
           })
       }
       .width('100%')
@@ -1584,6 +1574,17 @@ export struct TimetableScreen {
 
   build() {
     Stack() {
+      if (this.showJw) {
+        JwScreen({ onClose: () => { this.closeJw(); } })
+      } else {
+        this.timetableView()
+      }
+    }.width('100%').height('100%')
+  }
+
+  @Builder
+  timetableView() {
+    Stack() {
       PageHeader({
         progress: this.headerFade,
         title: '课表',
@@ -1596,6 +1597,7 @@ export struct TimetableScreen {
           if (this.loading || this.snapshot === undefined || this.snapshot.c.length === 0) {
             Column() {
               this.stateCard()
+              Button('我的教务 · 同步个人课表').onClick(() => { this.showJw = true; })
             }
             .width('100%')
             .padding({ left: PageInsets.HORIZONTAL, right: PageInsets.HORIZONTAL, top: Tokens.GAP_SM })

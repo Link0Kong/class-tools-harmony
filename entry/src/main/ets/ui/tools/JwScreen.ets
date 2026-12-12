@@ -30,12 +30,16 @@ export struct JwScreen {
   @State private loginMsg: string = '';
   @State private loginOk: boolean = false;
   private pollTimer: number = -1;
+  private active: boolean = false;
 
   aboutToAppear(): void {
+    this.active = true;
     this.load();
   }
 
   aboutToDisappear(): void {
+    this.active = false;
+    this.pwd = '';
     if (this.pollTimer >= 0) {
       clearTimeout(this.pollTimer);
       this.pollTimer = -1;
@@ -57,7 +61,7 @@ export struct JwScreen {
     this.loginMsg = '正在提交登录任务…';
     const userdata = Services.userdata;
     const enqueue: TtLoginEnqueue = await Services.login.enqueue(password);
-    if (userdata !== Services.userdata) return;
+    if (!this.active || userdata !== Services.userdata) return;
     if (!enqueue.ok || enqueue.jobId.length === 0) {
       this.loginBusy = false;
       this.loginMsg = enqueue.message.length > 0 ? enqueue.message : '登录任务提交失败';
@@ -73,9 +77,9 @@ export struct JwScreen {
     }
     this.pollTimer = setTimeout(async () => {
       this.pollTimer = -1;
-      if (userdata !== Services.userdata) return;
+      if (!this.active || userdata !== Services.userdata) return;
       const status: TtLoginStatus = await Services.login.status(jobId);
-      if (userdata !== Services.userdata) return;
+      if (!this.active || userdata !== Services.userdata) return;
       if (!status.ok) {
         this.loginBusy = false;
         this.loginMsg = status.message.length > 0 ? status.message : '状态查询失败';
@@ -97,7 +101,7 @@ export struct JwScreen {
         return;
       }
       await this.savePersonal(status.raw, userdata);
-      if (userdata !== Services.userdata) return;
+      if (!this.active || userdata !== Services.userdata) return;
       await Services.timetable.load(true);
       await this.load();
       this.loginBusy = false;
@@ -130,7 +134,9 @@ export struct JwScreen {
   private async load(): Promise<void> {
     this.loading = this.snapshot === undefined;
     this.errorMsg = '';
+    const owner = Services.userdata;
     const result: TtResult = await Services.timetable.load(false);
+    if (!this.active || owner !== Services.userdata) return;
     this.now = Date.now();
     this.snapshot = result.snapshot;
     this.plan = TtCalendar.plan(result.snapshot, this.now);
@@ -255,7 +261,7 @@ export struct JwScreen {
           Scroll(this.scroller) {
             Column() {
               JwQueryCard()
-              Button('到学校系统办理').onClick(() => { this.openJw(); })
+              Button('校方认证与办理').margin({ top: 12, bottom: 12 }).onClick(() => { this.openJw(); })
               this.loginCard()
 
           Row() {
